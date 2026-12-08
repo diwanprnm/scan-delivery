@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Masuk — Rekap Invoice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body{
+    min-height:100vh; display:grid; place-items:center; padding:32px 16px;
+    background:
+      radial-gradient(900px 600px at 8% 4%, rgba(255,255,255,.14), transparent 70%),
+      radial-gradient(900px 600px at 96% 98%, rgba(255,255,255,.12), transparent 70%),
+      linear-gradient(160deg,#2370EC 0%, #4A8CF5 50%, #1B57C4 100%);
+  }
+  .wrap{ width:100%; max-width:420px; display:flex; flex-direction:column; align-items:center; }
+  .mark{
+    width:56px; height:56px; border-radius:16px; background:#fff;
+    display:grid; place-items:center; box-shadow:0 10px 30px rgba(18,52,110,.25);
+  }
+  .mark svg{ width:26px; height:26px; stroke:var(--blue); }
+  h1{ color:#fff; font-size:32px; font-weight:700; letter-spacing:-.02em; margin:18px 0 6px; }
+  .lede{ color:rgba(255,255,255,.72); font-size:14px; margin:0 0 28px; text-align:center; }
+  .card{
+    width:100%; background:#fff; border-radius:20px; padding:32px;
+    box-shadow:0 20px 60px rgba(18,52,110,.28); border:1px solid rgba(255,255,255,.5);
+  }
+  .card h2{ margin:0 0 6px; font-size:20px; font-weight:600; }
+  .hint{ margin:0 0 24px; font-size:13px; color:var(--ink-2); }
+  label{ display:block; font-size:11px; font-weight:600; letter-spacing:.08em;
+         text-transform:uppercase; color:var(--ink-2); margin-bottom:8px; }
+  .field{ position:relative; margin-bottom:18px; }
+  .field input{
+    width:100%; height:48px; padding:0 16px 0 42px; font:inherit; font-size:14px;
+    color:var(--ink); background:var(--field); border:1px solid var(--line);
+    border-radius:var(--r-field); transition:border-color .15s, background .15s, box-shadow .15s;
+  }
+  .field input::placeholder{ color:var(--ink-3); }
+  .field input:focus{
+    background:#fff; border-color:var(--blue); outline:none;
+    box-shadow:0 0 0 3px rgba(35,112,236,.15);
+  }
+  .field .lead{ position:absolute; left:14px; top:50%; translate:0 -50%; width:16px; height:16px;
+                stroke:var(--ink-3); pointer-events:none; }
+  .field .toggle{
+    position:absolute; right:6px; top:50%; translate:0 -50%; width:36px; height:36px;
+    display:grid; place-items:center; border:0; background:transparent; cursor:pointer; border-radius:8px;
+  }
+  .field .toggle svg{ width:18px; height:18px; stroke:var(--ink-3); }
+  .field .toggle:hover svg{ stroke:var(--ink); }
+  .forgot{ display:block; text-align:right; font-size:13px; color:var(--blue);
+           text-decoration:none; margin:-6px 0 22px; }
+  .forgot:hover{ text-decoration:underline; }
+  .btn{
+    width:100%; height:48px; border-radius:var(--r-field); border:0; cursor:pointer;
+    font:inherit; font-size:15px; font-weight:600;
+  }
+  .btn-primary{ background:var(--grad); color:#fff; box-shadow:var(--sh-btn); }
+  .btn-primary:hover{ filter:brightness(1.05); }
+  .btn-primary:active{ filter:brightness(.96); }
+  .btn-ghost{
+    background:#fff; color:var(--ink); border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; gap:10px; margin-top:6px;
+  }
+  .btn-ghost:hover{ background:var(--field); }
+  .divider{ display:flex; align-items:center; gap:12px; margin:18px 0 14px;
+            font-size:12px; color:var(--ink-3); }
+  .divider::before,.divider::after{ content:""; height:1px; flex:1; background:var(--line); }
+  .foot{ color:rgba(255,255,255,.75); font-size:13px; margin:24px 0 0; text-align:center; }
+  .foot a{ color:#fff; }
+  .legal{ color:rgba(255,255,255,.45); font-size:12px; margin:40px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 3h12v16l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/>
+    </svg>
+  </div>
+  <h1>Selamat datang</h1>
+  <p class="lede">Masuk untuk mulai mengumpulkan invoice</p>
+
+  <form class="card" method="post" action="/api/login" novalidate>
+    <h2>Masuk</h2>
+    <p class="hint">Gunakan nomor pegawai yang diberikan admin</p>
+
+    <div class="field">
+      <label for="emp">Nomor pegawai</label>
+      <svg class="lead" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.8-1.6 1.9-2.2 3-2.2s2.2.6 3 2.2M15 9h4M15 13h4"/>
+      </svg>
+      <input id="emp" name="employee_id" type="text" inputmode="text" autocomplete="username"
+             placeholder="contoh: KRY-00124" required>
+    </div>
+
+    <div class="field">
+      <label for="pw">Kata sandi</label>
+      <svg class="lead" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>
+      </svg>
+      <input id="pw" name="password" type="password" autocomplete="current-password"
+             placeholder="Masukkan kata sandi" required>
+      <button class="toggle" type="button" aria-label="Tampilkan kata sandi" aria-pressed="false" data-toggle-pw>
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/>
+        </svg>
+      </button>
+    </div>
+
+    <a class="forgot" href="#">Lupa kata sandi?</a>
+
+    <button class="btn btn-primary" type="submit">Masuk</button>
+    <div class="divider">atau</div>
+    <button class="btn btn-ghost" type="button">
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6c1.9-5.6 7.1-9.7 13.6-9.7z"/>
+        <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.2-.4-4.7H24v9h12.4c-.5 2.9-2.2 5.4-4.7 7l7.6 5.9c4.4-4.1 6.8-10.2 6.8-17.2z"/>
+        <path fill="#FBBC05" d="M10.4 28.8a14.6 14.6 0 010-9.6l-7.8-6A24 24 0 000 24c0 3.9.9 7.5 2.6 10.8l7.8-6z"/>
+        <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.6-5.9c-2.1 1.4-4.8 2.3-7.6 2.3-6.5 0-11.7-4.1-13.6-9.7l-7.8 6C6.5 42.6 14.6 48 24 48z"/>
+      </svg>
+      Masuk dengan akun kantor
+    </button>
+  </form>
+
+  <p class="foot">Butuh bantuan? <a href="#">Hubungi admin keuangan</a></p>
+  <p class="legal">© 2026 Rekap Invoice</p>
+</div>
+
+<script>
+  const btn = document.querySelector('[data-toggle-pw]');
+  const pw = document.getElementById('pw');
+  btn.addEventListener('click', () => {
+    const show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', String(show));
+    btn.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000203
+order: 3000
+method: GET
+url: '{{baseUrl}}/api/deliveries?limit=200'
+queryParams:
+  - key: limit
+    value: '200'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + array deliveries', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().deliveries).to.be.an('array');
+      });
+      pm.test('dokumen baru ada dengan agregat item', () => {
+        const rows = pm.response.json().deliveries;
+        const row = rows.find(d => d.id === Number(pm.collectionVariables.get('dlvId')));
+        pm.expect(row, 'dokumen hasil create harus ada').to.exist;
+        pm.expect(row.item_count).to.eql(1);
+        pm.expect(row.total_qty).to.eql(1);
+        pm.expect(row).to.include.keys('employee_name', 'sj_no', 'po_no');
+      });
+      pm.test('tidak ada kolom uang', () => {
+        const row = pm.response.json().deliveries[0];
+        ['subtotal', 'tax', 'total'].forEach(k => pm.expect(row).to.not.have.property(k));
+      });

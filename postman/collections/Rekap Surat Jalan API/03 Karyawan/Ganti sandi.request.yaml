@@ -1,0 +1,40 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000304
+order: 4000
+method: PATCH
+url: '{{baseUrl}}/api/employees/{{empId}}'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"password": "sandi-baru-123"}
+description: |
+  Memeriksa hash tersimpan, hash tidak bocor di list, dan sandi kosong ditolak.
+  Login dengan sandi baru diuji di "Login admin" dan `python selfcheck.py`
+  (verify_password); `pm.sendRequest` berbagi cookie jar sehingga login kedua
+  akan dibelokkan server sebelum sempat memeriksa sandi.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const base = pm.variables.get('baseUrl');
+      pm.test('200 + password_hash diperbarui', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().updated).to.include('password_hash');
+      });
+      pm.test('hash tidak bocor di list karyawan', async () => {
+        const r = await pm.sendRequest({url: base + '/api/employees', method: 'GET'});
+        const me = r.json().employees.find(e => e.id === Number(pm.collectionVariables.get('empId')));
+        pm.expect(me).to.exist;
+        pm.expect(me).to.not.have.property('password_hash');
+      });
+      pm.test('sandi kosong ditolak', async () => {
+        const r = await pm.sendRequest({
+          url: base + '/api/employees/' + pm.collectionVariables.get('empId'),
+          method: 'PATCH',
+          header: {'Content-Type': 'application/json'},
+          body: {mode: 'raw', raw: '{"password":""}'}
+        });
+        pm.expect(r.code).to.eql(400);
+      });

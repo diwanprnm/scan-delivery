@@ -1,0 +1,28 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000213
+order: 1100
+method: POST
+url: '{{baseUrl}}/api/extract'
+body:
+  type: formdata
+  content:
+    - key: files
+      type: file
+      src: D:/RekapLaporan/postman/fixtures/surat-jalan-sample.pdf
+      contentType: application/pdf
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('PDF dibaca, bukan ditolak', () => {
+        pm.response.to.have.status(200);
+        const r0 = pm.response.json().results[0];
+        pm.expect(r0).to.not.have.property('error');
+        pm.expect(r0.image).to.match(/\.pdf$/);
+      });
+      pm.test('field terbaca dari halaman PDF', () => {
+        const f = pm.response.json().results[0].fields;
+        pm.expect(f.sj_no, 'nomor surat jalan').to.be.a('string').and.not.empty;
+        pm.expect(f.company, 'perusahaan').to.be.a('string').and.not.empty;
+        pm.expect(f.items.length, 'baris barang').to.be.above(0);
+      });

@@ -1,0 +1,19 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000302
+order: 2000
+method: GET
+url: '{{baseUrl}}/api/employees'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + array', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().employees).to.be.an('array');
+      });
+      pm.test('karyawan baru ada & tanpa password_hash', () => {
+        const rows = pm.response.json().employees;
+        const row = rows.find(e => e.id === Number(pm.collectionVariables.get('empId')));
+        pm.expect(row).to.exist;
+        pm.expect(row).to.not.have.property('password_hash');
+      });

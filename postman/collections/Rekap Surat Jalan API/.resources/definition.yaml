@@ -1,0 +1,22 @@
+$kind: collection
+name: Rekap Surat Jalan API
+description: |
+  Rekap Surat Jalan — PWA pengumpulan & rekap surat jalan / delivery order. Tanpa nilai uang.
+
+  Auth: `POST /login` (form) menyimpan cookie `sess`; cookie itu otomatis
+  dipakai request berikut. Endpoint `/bot/*` pakai header `X-Bot-Token`.
+
+  Jalankan server dulu:
+  `python -m uvicorn app:app --host 127.0.0.1 --port 8000`
+
+  Variabel environment: `baseUrl`, `adminNo`, `adminPassword`, `botToken`.
+variables:
+  - key: imgPath
+    value: ''
+    description: Diisi otomatis oleh "Extract — upload foto".
+  - key: dlvId
+    value: ''
+    description: Diisi otomatis oleh "Create surat jalan".
+  - key: empId
+    value: ''
+    description: Diisi otomatis oleh "Create employee".

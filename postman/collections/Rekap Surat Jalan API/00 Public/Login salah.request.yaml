@@ -1,0 +1,22 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000102
+order: 2000
+method: POST
+url: '{{baseUrl}}/api/login'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"employee_no": "{{adminNo}}", "password": "sandi-salah"}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('401 + pesan', () => {
+        pm.response.to.have.status(401);
+        pm.expect(pm.response.json().detail).to.include('kata sandi');
+      });
+      pm.test('tidak ada cookie sesi', () => {
+        pm.expect(pm.cookies.has('sess')).to.be.false;
+      });

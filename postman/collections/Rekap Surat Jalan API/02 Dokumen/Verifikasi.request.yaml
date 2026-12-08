@@ -1,0 +1,20 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000208
+order: 8000
+method: POST
+url: '{{baseUrl}}/api/deliveries/{{dlvId}}/verify'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + ok', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().ok).to.be.true;
+      });
+      pm.test('status jadi terverifikasi', async () => {
+        const r = await pm.sendRequest({
+          url: pm.variables.get('baseUrl') + '/api/deliveries/' + pm.collectionVariables.get('dlvId'),
+          method: 'GET'
+        });
+        pm.expect(r.json().status).to.eql('terverifikasi');
+      });

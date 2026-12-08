@@ -1,0 +1,22 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000205
+order: 5000
+method: GET
+url: '{{baseUrl}}/api/deliveries/{{dlvId}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + items & audit', () => {
+        pm.response.to.have.status(200);
+        const j = pm.response.json();
+        pm.expect(j.id).to.eql(Number(pm.collectionVariables.get('dlvId')));
+        pm.expect(j.items).to.be.an('array').with.lengthOf(1);
+        pm.expect(j.audit).to.be.an('array');
+      });
+      pm.test('item membawa qty/unit/ukuran/bahan', () => {
+        const it = pm.response.json().items[0];
+        pm.expect(it).to.include.keys('name', 'qty', 'unit', 'size', 'material');
+        pm.expect(it.unit).to.eql('Pcs');
+        pm.expect(it.size).to.eql('2.8x1.8m');
+      });

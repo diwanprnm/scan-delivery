@@ -1,0 +1,24 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000204
+order: 4000
+method: GET
+url: '{{baseUrl}}/api/stats'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + semua kunci KPI', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json()).to.include.keys(
+          'n', 'items', 'total_qty', 'perlu_cek', 'menunggu', 'terverifikasi', 'ditolak');
+      });
+      pm.test('angka bukan string', () => {
+        const j = pm.response.json();
+        pm.expect(j.n).to.be.a('number');
+        pm.expect(j.total_qty).to.be.a('number');
+      });
+      pm.test('n >= 1 dan total_qty >= 1 setelah create', () => {
+        const j = pm.response.json();
+        pm.expect(j.n).to.be.at.least(1);
+        pm.expect(j.total_qty).to.be.at.least(1);
+      });

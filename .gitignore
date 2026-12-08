@@ -1,0 +1,13 @@
+.env
+*.db
+*.db-wal
+*.db-shm
+uploads/
+__pycache__/
+
+# hasil export v2.1 (dibuat ulang oleh postman/export_v2.py)
+postman/dist/
+
+# React frontend
+web/node_modules/
+web/dist/

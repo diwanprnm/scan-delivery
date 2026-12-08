@@ -1,0 +1,19 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000103
+order: 1000
+method: GET
+url: '{{baseUrl}}/'
+description: |
+  Shell SPA: publik. Auth ditegakkan oleh panggilan API di dalam app, bukan oleh
+  rute ini — lihat "API tanpa sesi" untuk penjagaannya.
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 html (shell SPA)', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('content-type')).to.include('text/html');
+      });
+      pm.test('memuat bundle /app/', () => {
+        pm.expect(pm.response.text()).to.include('/app/');
+      });

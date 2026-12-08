@@ -1,0 +1,44 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000202
+order: 2000
+method: POST
+url: '{{baseUrl}}/api/deliveries'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sj_no": "128982",
+      "sj_date": "2026-12-01",
+      "company": "PT GRIYA PRATAMA",
+      "ship_to": "Jl. Soekarno Hatta No. 236 Bandung",
+      "po_no": "EDH-261126016",
+      "jo_no": "16994",
+      "items": [
+        {"name": "Banner", "qty": 1, "unit": "Pcs", "size": "2.8x1.8m", "material": "Flexy Frontlite"}
+      ],
+      "image_path": "{{imgPath}}",
+      "source": "manual",
+      "status": "menunggu"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + id numerik', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().id).to.be.a('number');
+      });
+      pm.test('nomor surat jalan duplikat ditolak 409', async () => {
+        const again = await pm.sendRequest({
+          url: pm.variables.get('baseUrl') + '/api/deliveries',
+          method: 'POST',
+          header: {'Content-Type': 'application/json'},
+          body: {mode: 'raw', raw: JSON.stringify({sj_no: '128982',
+            image_path: pm.collectionVariables.get('imgPath'),
+            company: 'X', items: []})}
+        });
+        pm.expect(again.code).to.eql(409);
+      });
+      pm.collectionVariables.set('dlvId', pm.response.json().id);

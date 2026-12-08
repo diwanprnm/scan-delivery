@@ -1,0 +1,21 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000402
+order: 2000
+method: GET
+url: '{{baseUrl}}/bot/summary'
+headers:
+  X-Bot-Token: '{{botToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + n/review/items', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json()).to.include.keys('n', 'review', 'items');
+      });
+      pm.test('angka numerik, tanpa total rupiah', () => {
+        const j = pm.response.json();
+        pm.expect(j.n).to.be.a('number');
+        pm.expect(j.items).to.be.a('number');
+        pm.expect(j).to.not.have.property('sum');
+      });

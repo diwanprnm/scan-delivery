@@ -1,0 +1,23 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000403
+order: 3000
+method: POST
+url: '{{baseUrl}}/bot/upload'
+headers:
+  X-Bot-Token: '{{botToken}}'
+body:
+  type: formdata
+  content:
+    - key: file
+      type: file
+      src: D:/RekapLaporan/postman/fixtures/surat-jalan-sample.png
+      contentType: image/png
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + fields + problems', () => {
+        pm.response.to.have.status(200);
+        const j = pm.response.json();
+        pm.expect(j).to.include.keys('image', 'fields', 'needs_review', 'problems');
+      });

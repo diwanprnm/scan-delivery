@@ -1,0 +1,30 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000001
+order: 1000
+method: POST
+url: '{{baseUrl}}/api/login'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"employee_no": "{{adminNo}}", "password": "{{adminPassword}}"}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + profil admin', () => {
+        pm.response.to.have.status(200);
+        const j = pm.response.json();
+        pm.expect(j).to.include.keys('id', 'name', 'employee_no', 'role');
+        pm.expect(j.role).to.eql('finance');
+        pm.expect(j.employee_no).to.eql(pm.variables.get('adminNo'));
+      });
+      pm.test('cookie sesi terpasang', () => {
+        pm.expect(pm.cookies.has('sess')).to.be.true;
+      });
+      pm.test('sesi berlaku di /api/me', async () => {
+        const r = await pm.sendRequest({url: pm.variables.get('baseUrl') + '/api/me', method: 'GET'});
+        pm.expect(r.code).to.eql(200);
+        pm.expect(r.json().user.role).to.eql('finance');
+      });

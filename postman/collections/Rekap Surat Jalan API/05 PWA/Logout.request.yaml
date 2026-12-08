@@ -1,0 +1,17 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000504
+order: 9000
+method: POST
+url: '{{baseUrl}}/api/logout'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + ok', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().ok).to.be.true;
+      });
+      pm.test('sesi berakhir', async () => {
+        const r = await pm.sendRequest({url: pm.variables.get('baseUrl') + '/api/me', method: 'GET'});
+        pm.expect(r.json().user).to.be.null;
+      });

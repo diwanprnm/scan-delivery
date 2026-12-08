@@ -1,0 +1,62 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000305
+order: 5000
+method: GET
+url: '{{baseUrl}}/api/employees'
+description: |
+  Membuat karyawan sementara, login sebagai dia, cek endpoint finance tertutup,
+  lalu mengembalikan sesi admin dan menonaktifkan akun sementara itu.
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const base = pm.variables.get('baseUrl');
+      const no = 'TMP-' + Date.now().toString().slice(-6);
+      const pw = 'rahasia123';
+      const created = await pm.sendRequest({
+        url: base + '/api/employees',
+        method: 'POST',
+        header: {'Content-Type': 'application/json'},
+        body: {mode: 'raw', raw: JSON.stringify({employee_no: no, name: 'Temp Check', password: pw})}
+      });
+      pm.collectionVariables.set('tmpEmpId', created.json().id);
+      await pm.sendRequest({
+        url: base + '/api/login',
+        method: 'POST',
+        header: {'Content-Type': 'application/json'},
+        body: {mode: 'raw', raw: JSON.stringify({employee_no: no, password: pw})}
+      });
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      const base = pm.variables.get('baseUrl');
+      pm.test('403 di /api/employees', () => pm.response.to.have.status(403));
+      pm.test('403 di /api/export.xlsx', async () => {
+        const r = await pm.sendRequest({url: base + '/api/export.xlsx', method: 'GET'});
+        pm.expect(r.code).to.eql(403);
+      });
+      pm.test('daftar dokumen tidak bocor', async () => {
+        const r = await pm.sendRequest({url: base + '/api/deliveries?limit=200', method: 'GET'});
+        pm.expect(r.code).to.eql(200);
+        pm.expect(r.json().deliveries).to.be.an('array').with.lengthOf(0);
+      });
+      pm.test('stats karyawan baru kosong', async () => {
+        const r = await pm.sendRequest({url: base + '/api/stats', method: 'GET'});
+        pm.expect(r.code).to.eql(200);
+        pm.expect(r.json().n).to.eql(0);
+      });
+      // Restore admin, then deactivate the throwaway account.
+      await pm.sendRequest({
+        url: base + '/api/login',
+        method: 'POST',
+        header: {'Content-Type': 'application/json'},
+        body: {mode: 'raw', raw: JSON.stringify({
+          employee_no: pm.variables.get('adminNo'),
+          password: pm.variables.get('adminPassword')})}
+      });
+      await pm.sendRequest({
+        url: base + '/api/employees/' + pm.collectionVariables.get('tmpEmpId'),
+        method: 'PATCH',
+        header: {'Content-Type': 'application/json'},
+        body: {mode: 'raw', raw: '{"active":0}'}
+      });

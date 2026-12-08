@@ -1,0 +1,22 @@
+$kind: http-request
+id: a1b2c3d4e5f6000000000501
+order: 1000
+method: GET
+url: '{{baseUrl}}/manifest.webmanifest'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('200 + manifest JSON', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('content-type')).to.include('manifest+json');
+        const j = pm.response.json();
+        pm.expect(j.display).to.eql('standalone');
+        pm.expect(j.name).to.eql('Rekap Surat Jalan');
+        pm.expect(j.icons).to.be.an('array').with.lengthOf(2);
+      });
+      pm.test('ikon 192 & 512 ada', () => {
+        const sizes = pm.response.json().icons.map(i => i.sizes);
+        pm.expect(sizes).to.include('192x192');
+        pm.expect(sizes).to.include('512x512');
+      });

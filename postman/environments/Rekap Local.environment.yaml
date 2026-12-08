@@ -1,0 +1,15 @@
+name: Rekap Local
+values:
+  - key: baseUrl
+    value: http://127.0.0.1:8000
+    enabled: true
+  - key: adminNo
+    value: ADM-00001
+    enabled: true
+  - key: adminPassword
+    value: admin12345
+    enabled: true
+    type: secret
+  - key: botToken
+    value: dev-bot-token
+    enabled: true

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Daftar Invoice — Rekap Invoice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  html,body{ background:var(--canvas); }
+  body{ padding-bottom:150px; }
+  .shell{ max-width:480px; margin:0 auto; padding:20px 16px 0; }
+
+  header{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  h1{ font-size:28px; font-weight:700; letter-spacing:-.015em; margin:0; line-height:1.15; }
+  .count{ font-size:14px; color:var(--ink-2); margin:2px 0 0; }
+  .bell{
+    position:relative; width:40px; height:40px; flex:none; border-radius:50%;
+    background:#fff; border:1px solid var(--line); display:grid; place-items:center; cursor:pointer;
+  }
+  .bell svg{ width:18px; height:18px; stroke:var(--ink); }
+  .bell::after{
+    content:""; position:absolute; top:9px; right:10px; width:7px; height:7px;
+    border-radius:50%; background:var(--blue); border:1.5px solid #fff;
+  }
+
+  .search{ position:relative; margin:18px 0 14px; }
+  .search input{
+    width:100%; height:48px; border-radius:var(--r-pill); border:1px solid var(--line);
+    background:#fff; padding:0 18px 0 46px; font:inherit; font-size:14px; color:var(--ink);
+  }
+  .search input::placeholder{ color:var(--ink-3); }
+  .search input:focus{ outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(35,112,236,.14); }
+  .search svg{ position:absolute; left:16px; top:50%; translate:0 -50%; width:18px; height:18px; stroke:var(--ink-3); }
+
+  .filters{ display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
+  .filters::-webkit-scrollbar{ display:none; }
+  .chip{
+    flex:none; height:40px; padding:0 20px; border-radius:var(--r-pill); cursor:pointer;
+    border:1px solid var(--line); background:#fff; color:var(--ink-2);
+    font:inherit; font-size:14px; font-weight:500;
+  }
+  .chip[aria-pressed="true"]{ background:var(--grad); border-color:transparent; color:#fff; }
+
+  .list{ display:flex; flex-direction:column; gap:12px; margin-top:16px; }
+  .row{
+    background:#fff; border:1px solid var(--line); border-radius:var(--r-card);
+    padding:16px; text-decoration:none; color:inherit; display:block;
+  }
+  .row:hover{ border-color:#CBD5E1; }
+  .top{ display:flex; align-items:flex-start; gap:12px; }
+  .thumb{
+    width:40px; height:40px; flex:none; border-radius:12px; background:var(--blue-tint);
+    display:grid; place-items:center;
+  }
+  .thumb svg{ width:20px; height:20px; stroke:var(--blue); }
+  .thumb.rejected{ background:var(--red-bg); } .thumb.rejected svg{ stroke:var(--red-fg); }
+  .meta{ flex:1; min-width:0; }
+  .vendor{ font-size:16px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cat{ font-size:13px; color:var(--ink-2); margin-top:2px; }
+  .amt{ font-size:16px; font-weight:600; white-space:nowrap; }
+
+  .rule{ border:0; border-top:1px dashed var(--line); margin:14px 0 12px; }
+  .bottom{ display:flex; align-items:center; gap:8px; font-size:12px; color:var(--ink-2); }
+  .bottom .no{ display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+  .bottom .no svg{ width:13px; height:13px; stroke:var(--ink-3); }
+  .date{ margin-left:auto; color:var(--ink-3); white-space:nowrap; }
+  .pill{
+    font-size:11px; font-weight:600; padding:3px 10px; border-radius:var(--r-pill); white-space:nowrap;
+  }
+  .p-check{ background:var(--amber-bg); color:var(--amber-fg); }
+  .p-ok{ background:var(--green-bg); color:var(--green-fg); }
+  .p-wait{ background:var(--info-bg); color:var(--info-fg); }
+  .p-no{ background:var(--red-bg); color:var(--red-fg); }
+
+  .dock-wrap{
+    position:fixed; left:0; right:0; bottom:0; padding:0 16px calc(16px + env(safe-area-inset-bottom));
+    display:flex; align-items:center; gap:12px; max-width:480px; margin:0 auto;
+  }
+  .dock{
+    flex:1; height:64px; border-radius:28px; background:#0F172A;
+    display:flex; align-items:center; justify-content:space-around;
+    box-shadow:0 10px 30px rgba(15,23,42,.28);
+  }
+  .dock a{
+    width:52px; height:44px; display:grid; place-items:center; border-radius:14px; text-decoration:none;
+  }
+  .dock svg{ width:21px; height:21px; stroke:#94A3B8; }
+  .dock a[aria-current="page"]{ background:var(--blue); }
+  .dock a[aria-current="page"] svg{ stroke:#fff; }
+
+  .fab{
+    width:56px; height:56px; flex:none; border-radius:50%; border:0; cursor:pointer;
+    background:var(--grad); box-shadow:var(--sh-fab); display:grid; place-items:center;
+  }
+  .fab svg{ width:24px; height:24px; stroke:#fff; }
+
+  @media (min-width:768px){ .shell{ max-width:720px; } .dock-wrap{ max-width:720px; } }
+</style>
+</head>
+<body>
+<main class="shell">
+  <header>
+    <div>
+      <h1>Invoice</h1>
+      <p class="count">15 invoice</p>
+    </div>
+    <button class="bell" type="button" aria-label="Notifikasi">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 8a6 6 0 10-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M13.7 21a2 2 0 01-3.4 0"/>
+      </svg>
+    </button>
+  </header>
+
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>
+    </svg>
+    <input type="search" placeholder="Cari invoice…" aria-label="Cari invoice">
+  </div>
+
+  <div class="filters" role="group" aria-label="Filter status">
+    <button class="chip" aria-pressed="true">Semua</button>
+    <button class="chip" aria-pressed="false">Draft</button>
+    <button class="chip" aria-pressed="false">Perlu Cek</button>
+    <button class="chip" aria-pressed="false">Terverifikasi</button>
+    <button class="chip" aria-pressed="false">Ditolak</button>
+  </div>
+
+  <div class="list">
+    <!-- ponytail: data statis untuk review desain; ganti dengan GET /api/invoices saat backend ada -->
+    <a class="row" href="#">
+      <div class="top">
+        <div class="thumb"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v16l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg></div>
+        <div class="meta"><div class="vendor">CV Sinar Abadi</div><div class="cat">Kertas &amp; ATK</div></div>
+        <div class="amt num">Rp 1.250.000</div>
+      </div>
+      <hr class="rule">
+      <div class="bottom">
+        <span class="no"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0l-7-7A2 2 0 013 12.2V5a2 2 0 012-2h7.2a2 2 0 011.4.6l7 7a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>INV-2024-0871</span>
+        <span class="pill p-check">Perlu cek</span>
+        <span class="date">18 Agu 2026</span>
+      </div>
+    </a>
+
+    <a class="row" href="#">
+      <div class="top">
+        <div class="thumb"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v16l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg></div>
+        <div class="meta"><div class="vendor">PT Maju Jaya</div><div class="cat">Jasa servis</div></div>
+        <div class="amt num">Rp 4.780.000</div>
+      </div>
+      <hr class="rule">
+      <div class="bottom">
+        <span class="no"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0l-7-7A2 2 0 013 12.2V5a2 2 0 012-2h7.2a2 2 0 011.4.6l7 7a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>INV/MJ/0921</span>
+        <span class="pill p-ok">Terverifikasi</span>
+        <span class="date">17 Agu 2026</span>
+      </div>
+    </a>
+
+    <a class="row" href="#">
+      <div class="top">
+        <div class="thumb"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v16l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg></div>
+        <div class="meta"><div class="vendor">Toko Bangunan Sentosa</div><div class="cat">Material</div></div>
+        <div class="amt num">Rp 875.500</div>
+      </div>
+      <hr class="rule">
+      <div class="bottom">
+        <span class="no"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0l-7-7A2 2 0 013 12.2V5a2 2 0 012-2h7.2a2 2 0 011.4.6l7 7a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>SB-7712</span>
+        <span class="pill p-wait">Menunggu</span>
+        <span class="date">16 Agu 2026</span>
+      </div>
+    </a>
+
+    <a class="row" href="#">
+      <div class="top">
+        <div class="thumb rejected"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v16l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg></div>
+        <div class="meta"><div class="vendor">Bengkel Karya Motor</div><div class="cat">Perbaikan</div></div>
+        <div class="amt num">Rp 2.100.000</div>
+      </div>
+      <hr class="rule">
+      <div class="bottom">
+        <span class="no"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0l-7-7A2 2 0 013 12.2V5a2 2 0 012-2h7.2a2 2 0 011.4.6l7 7a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>BKM-0442</span>
+        <span class="pill p-no">Ditolak</span>
+        <span class="date">15 Agu 2026</span>
+      </div>
+    </a>
+
+    <a class="row" href="#">
+      <div class="top">
+        <div class="thumb"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v16l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg></div>
+        <div class="meta"><div class="vendor">Aneka Printing</div><div class="cat">Cetak</div></div>
+        <div class="amt num">Rp 640.000</div>
+      </div>
+      <hr class="rule">
+      <div class="bottom">
+        <span class="no"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0l-7-7A2 2 0 013 12.2V5a2 2 0 012-2h7.2a2 2 0 011.4.6l7 7a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>AP-1188</span>
+        <span class="pill p-ok">Terverifikasi</span>
+        <span class="date">15 Agu 2026</span>
+      </div>
+    </a>
+  </div>
+</main>
+
+<div class="dock-wrap">
+  <nav class="dock" aria-label="Navigasi utama">
+    <a href="#" aria-label="Beranda"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg></a>
+    <a href="#" aria-current="page" aria-label="Invoice"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg></a>
+    <a href="#" aria-label="Laporan"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V10M12 21V4M19 21v-7"/></svg></a>
+    <a href="#" aria-label="Profil"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c1-3.6 3.6-5.4 7-5.4s6 1.8 7 5.4"/></svg></a>
+  </nav>
+  <button class="fab" type="button" aria-label="Upload invoice">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</div>
+
+<script>
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', 'false'));
+    c.setAttribute('aria-pressed', 'true');
+  }));
+</script>
+</body>
+</html>
