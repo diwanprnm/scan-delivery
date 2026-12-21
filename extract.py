@@ -1,4 +1,4 @@
-"""Surat jalan extraction: Tesseract OCR first, Claude vision as fallback.
+"""Surat jalan extraction: Claude vision first, Tesseract OCR as fallback.
 
 Output shape (all extractors return this):
   {sj_no, sj_date, company, ship_to, po_no, jo_no,
@@ -7,9 +7,12 @@ Output shape (all extractors return this):
 No money fields: surat jalan carries quantities, not prices.
 """
 import base64
+import io
 import json
 import os
 import re
+import urllib.error
+import urllib.request
 from datetime import date
 
 try:
@@ -73,6 +76,14 @@ def _norm_date(text: str) -> str | None:
         "nov": 11, "des": 12, "dec": 12,
     }
     t = text.strip().lower().replace(".", "")
+    # ISO first: "2026-12-01" would otherwise match the dd-mm-yyyy branch below
+    # as day=26, month=12, year=01 -> 2001-12-26.
+    m = re.match(r"(\d{4})[/\-](\d{1,2})[/\-](\d{1,2})$", t)
+    if m:
+        try:
+            return date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
+        except ValueError:
+            pass
     m = re.search(r"(\d{1,2})[/\- ](\d{1,2})[/\- ](\d{2,4})", t)
     if m:
         d, mo, y = (int(g) for g in m.groups())
@@ -182,6 +193,18 @@ def _pdf_first_page(path: str):
         return None
 
 
+def _osd_rotation(degrees: int) -> int:
+    """Clockwise degrees to correct a photo Tesseract OSD reports as `degrees`.
+
+    Calibrated empirically, not from Tesseract's docs: a photo whose OSD says
+    270 becomes upright (OSD then says 0, conf rising 0.13 -> 0.41) after
+    rotate(+90). The old code used the opposite sign, which turned an upright
+    photo upside down — vision then read every field wrong, and correctly
+    rotated, the same photo scored 3/3 on the number and company.
+    """
+    return (360 - degrees) % 360
+
+
 def _orient(img):
     """Rotate a sideways photo upright.
 
@@ -205,7 +228,7 @@ def _orient(img):
         return img, False
     if degrees not in (90, 180, 270):
         return img, True                    # already upright, and OSD agrees
-    return img.rotate(-(360 - degrees) % 360, expand=True,
+    return img.rotate(_osd_rotation(degrees), expand=True,
                       fillcolor=(255, 255, 255)), conf >= 0.40
 
 
@@ -246,6 +269,110 @@ def _variants(img):
                "raw": False}
     except ImportError:
         pass
+
+
+# ------------------------------------------------------------ local OCR path
+# RapidOCR (PP-OCRv4 ONNX) reads a photo in ~1 s on CPU, offline, and unlike
+# Tesseract it actually reads these forms: ruling lines and blue ink defeat
+# Tesseract's binarisation, a learned detector does not. The boxes are re-flowed
+# into lines so the existing regex parser (built for the Tesseract path) works.
+_OCR_ENGINE = None
+_OCR_LOCK = None
+
+
+def _rapid():
+    """Lazy singleton — loading the ONNX models costs ~0.5 s, once per process."""
+    global _OCR_ENGINE, _OCR_LOCK
+    if _OCR_ENGINE is None:
+        import threading
+        _OCR_LOCK = _OCR_LOCK or threading.Lock()
+        with _OCR_LOCK:
+            if _OCR_ENGINE is None:
+                try:
+                    from rapidocr_onnxruntime import RapidOCR
+                except ImportError:
+                    return None
+                _OCR_ENGINE = RapidOCR(
+                    intra_op_num_threads=int(os.getenv("OCR_THREADS", "4")))
+    return _OCR_ENGINE
+
+
+# Long-edge cap. Bigger is not better: 2000px read no better than 1600px and
+# cost more. 1600 matches the vision cap, and at 900 the downscale drops small
+# printed digits (the date vanished on a 1600px-tall photo). Real phone photos
+# arrive at 3000-4000px, so this is a real downscale, not a no-op.
+OCR_EDGE = int(os.getenv("OCR_EDGE", "1600"))
+
+
+def _reading_order(res):
+    """Cluster boxes into lines, then left-to-right inside a line."""
+    items = [(list(map(list, b)), t, float(c)) for b, t, c in res]
+    items.sort(key=lambda r: (r[0][0][1] + r[0][2][1]) / 2)
+    lines, cur, cur_y = [], [], None
+    for it in items:
+        y = (it[0][0][1] + it[0][2][1]) / 2
+        h = it[0][2][1] - it[0][0][1]
+        if cur and abs(y - cur_y) < max(8, h * 0.6):
+            cur.append(it)
+        else:
+            if cur:
+                lines.append(cur)
+            cur, cur_y = [it], y
+    if cur:
+        lines.append(cur)
+    out = []
+    for ln in lines:
+        out.extend(sorted(ln, key=lambda r: r[0][0][0]))
+    return out
+
+
+def _rows_text(rows) -> str:
+    """Boxes back into lines, one line per visual row.
+
+    Boxes on one row are joined only when they sit close together. A form is
+    multi-column: joining the whole row fuses 'KEPADA' with the qty column three
+    columns away, and the parser then reads '68.400' as part of the company.
+    A wide gap starts a new line instead.
+    """
+    lines, last = [], None
+    for box, text, _c in rows:
+        y = (box[0][1] + box[2][1]) / 2
+        h = max(8, box[2][1] - box[0][1])
+        if last is not None and abs(y - last[0]) < h * 0.6:
+            gap = box[0][0] - last[2]
+            if gap < h * 3:
+                last[1].append(text)
+                last[2] = box[1][0]
+                continue
+        last = [y, [text], box[1][0]]
+        lines.append(last)
+    return "\n".join(" ".join(p[1]) for p in lines)
+
+
+def extract_local(path: str) -> dict | None:
+    """Offline read: RapidOCR + the regex parser. None when no engine installed."""
+    eng = _rapid()
+    if eng is None:
+        return None
+    img = _pdf_first_page(path) if path.lower().endswith(".pdf") else _read_image(path)
+    if img is None:
+        return None
+    if max(img.size) > OCR_EDGE:
+        s = OCR_EDGE / max(img.size)
+        img = img.resize((int(img.width * s), int(img.height * s)), Image.LANCZOS)
+    try:
+        res, _ = eng(img)
+    except Exception:
+        return None
+    rows = _reading_order(res or [])
+    if len(rows) < 4:
+        return None
+    text = _rows_text(rows)
+    doc = parse_ocr(text)
+    doc["source"] = "ocr_local"
+    doc["warnings"] = []
+    doc["raw_text"] = text[:4000]
+    return doc
 
 
 def _score(text: str) -> int:
@@ -613,10 +740,34 @@ def extract_ocr(path: str) -> dict:
 
 
 # ---------------------------------------------------------------- vision path
-VISION_SYSTEM = (
-    "Kamu membaca foto surat jalan / delivery order Indonesia. "
-    "Ekstrak data persis seperti tertulis. Jangan mengarang; kalau tidak terbaca, "
-    "isi null. Dokumen ini tidak memuat harga, jadi jangan menebak nominal."
+# Vision is the primary reader, not a fallback: on real phone photos of blue
+# pre-printed forms Tesseract returns null for every field, because the ruling
+# lines and the blue ink have nearly the same intensity. A vision model reads
+# the layout instead of the pixels.
+VISION_PROMPT = (
+    "Baca foto surat jalan / delivery order Indonesia ini. Balas HANYA JSON valid, "
+    "tanpa markdown fence, tanpa penjelasan.\n"
+    "Aturan:\n"
+    "- sj_no: SALIN PERSIS nomor surat jalan termasuk huruf kode di depan "
+    "(contoh: 'S1760/GPR/2612', bukan '1760/GPR/2612') dan tanpa spasi. Buang hanya "
+    "kata label 'No.'/'Nomor'/'SJ' bila berdiri sendiri sebagai kata terpisah. "
+    "Jangan tambah, jangan hapus, jangan koreksi satu karakter pun.\n"
+    "- company: perusahaan TUJUAN / penerima (label KEPADA, Bill To, atau 'Bil. ke'), "
+    "BUKAN perusahaan pengirim di kop surat. Tanpa tanda baca di akhir.\n"
+    "- ship_to: alamat pengiriman (Ship To / di bawah nama tujuan), boleh null.\n"
+    "- sj_date: yyyy-mm-dd. Format dokumen dd-mm-yyyy: 7-Dec-2026 = 2026-12-07.\n"
+    "- po_no, jo_no: salin persis termasuk tanda hubung dan SETIAP digit. "
+    "Hitung ulang digitnya. null bila tidak ada.\n"
+    "- items: satu objek per baris barang. name = uraian barang saja, tanpa qty/harga. "
+    "qty angka saja. size hanya bila tertulis sebagai ukuran (mis. '2.8 x 1.8 m'); "
+    "ukuran yang menempel di nama barang tetap di name. unit/size/material null bila "
+    "tidak tertulis.\n"
+    "- Kalau ragu satu karakter, salin apa yang terlihat; jangan menebak.\n"
+    "Skema:\n"
+    '{"sj_no":str|null,"sj_date":str|null,"company":str|null,"ship_to":str|null,'
+    '"po_no":str|null,"jo_no":str|null,'
+    '"items":[{"name":str,"qty":number,"unit":str|null,"size":str|null,'
+    '"material":str|null}]}'
 )
 
 VISION_SCHEMA = {
@@ -655,11 +806,12 @@ VISION_SCHEMA = {
 
 
 def _vision_block(path: str) -> dict:
-    """Downscaled image block, or the PDF itself.
+    """Upright, downscaled image block — or the PDF itself.
 
-    A 12MP phone photo base64-encodes to ~4 MB and takes seconds to upload while
-    adding nothing: the model reads 1600px as well as 4000px. Resizing keeps the
-    call fast and cheap.
+    Two fixes that each cost accuracy on a real phone photo when missing:
+    rotating upright first (a sideways form made the model drop the leading 'SJ'
+    and mangle the PO number), and capping the long edge at 1600px (a 12MP photo
+    base64-encodes to ~4 MB and reads no better).
     """
     if path.lower().endswith(".pdf"):
         return {"type": "document", "source": {
@@ -673,15 +825,131 @@ def _vision_block(path: str) -> dict:
         scale = 1600 / max(img.size)
         img = img.resize((int(img.width * scale), int(img.height * scale)), Image.LANCZOS)
     buf = io.BytesIO()
-    img.save(buf, format="JPEG", quality=88)
+    img.save(buf, format="JPEG", quality=92)
     return {"type": "image", "source": {
         "type": "base64", "media_type": "image/jpeg",
         "data": base64.b64encode(buf.getvalue()).decode()}}
 
 
+def _vision_blocks(path: str) -> list[dict]:
+    """Upright image first, the raw photo only as a failed-call fallback.
+
+    Two images per call was tried and dropped: it doubled latency to ~65 s and
+    returned nothing usable, because this endpoint is slow on vision. One good
+    image, one retry, is the cheapest reliable shape.
+    """
+    if path.lower().endswith(".pdf"):
+        return [_vision_block(path)]
+    img = _read_image(path)
+    if img is None:
+        return [_vision_block(path)]
+    upright, _sure = _orient(img)
+    blocks = []
+    if upright.size != img.size:
+        up = upright
+        if max(up.size) > 1600:
+            s = 1600 / max(up.size)
+            up = up.resize((int(up.width * s), int(up.height * s)), Image.LANCZOS)
+        buf = io.BytesIO()
+        up.save(buf, format="JPEG", quality=92)
+        blocks.append({"type": "image", "source": {
+            "type": "base64", "media_type": "image/jpeg",
+            "data": base64.b64encode(buf.getvalue()).decode()}})
+    blocks.append(_vision_block(path))
+    return blocks
+
+
+def _vision_conf():
+    """(api_key, base_url, model) for the vision call.
+
+    Reads VISION_* first. ANTHROPIC_* is only a fallback because that prefix is
+    commonly exported by other tooling (an agent harness, for one) and a stray
+    ANTHROPIC_BASE_URL silently redirects every extraction.
+    """
+    key = os.getenv("VISION_API_KEY") or os.getenv("ANTHROPIC_API_KEY")
+    base = os.getenv("VISION_BASE_URL") or os.getenv("ANTHROPIC_BASE_URL")
+    model = os.getenv("VISION_MODEL", "claude-opus-5-5")
+    if base:
+        # The SDK appends /v1/messages itself; a base already ending in /v1
+        # produces /v1/v1/messages and every request 404s.
+        base = base.rstrip("/")
+        if base.endswith("/v1"):
+            base = base[:-3]
+    return key, base, model
+
+
+def _json_from_text(text: str) -> dict:
+    """First JSON object in a model reply.
+
+    Models wrap JSON in ```json fences or prefix it with a sentence often enough
+    that json.loads on the whole reply fails half the time; slicing to the outer
+    braces is the cheapest fix that survives both.
+    """
+    t = text.strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t)
+    start, end = t.find("{"), t.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("tidak ada JSON di balasan")
+    return json.loads(t[start:end + 1])
+
+
+def _read_vision_once(client, model, block) -> dict:
+    # No output_config: OpenAI-compatible proxies accept the field and silently
+    # ignore it, returning prose instead of JSON. A strict prompt plus
+    # _json_from_text() works on both the real API and a proxy.
+    resp = client.messages.create(
+        model=model,
+        max_tokens=4096,
+        messages=[{"role": "user", "content": [
+            block,
+            {"type": "text", "text": VISION_PROMPT},
+        ]}],
+    )
+    text = next((b.text for b in resp.content if b.type == "text"), "")
+    return _json_from_text(text)
+
+
+def _read_vision_chat(block, model, base_url, api_key) -> dict:
+    """Read one photo over OpenAI-style /v1/chat/completions.
+
+    Needed because some models on this proxy only answer that endpoint. They also
+    stream SSE even when stream:false is sent, so the body is JSON either way and
+    a plain urllib call is enough — no OpenAI SDK for one endpoint.
+    """
+    src = block["source"]
+    if block.get("type") != "image" or src.get("type") != "base64":
+        raise ValueError("chat endpoint hanya menerima gambar")
+    body = json.dumps({
+        "model": model, "max_tokens": 4096, "stream": False,
+        "messages": [{"role": "user", "content": [
+            {"type": "image_url",
+             "image_url": {"url": f"data:{src['media_type']};base64,{src['data']}"}},
+            {"type": "text", "text": VISION_PROMPT},
+        ]}],
+    }).encode()
+    req = urllib.request.Request(
+        base_url.rstrip("/") + "/v1/chat/completions", data=body,
+        headers={"Authorization": f"Bearer {api_key}",
+                 "Content-Type": "application/json"})
+    raw = urllib.request.urlopen(req, timeout=300).read().decode("utf-8", "replace")
+    return _json_from_text(json.loads(raw)["choices"][0]["message"]["content"])
+
+
+def _vision_transport() -> str:
+    """'messages' (Anthropic SDK) or 'chat' (OpenAI-compatible).
+
+    VISION_TRANSPORT overrides; otherwise a model id under knri/ is chat-only on
+    this proxy — /v1/messages answers SSE there and the SDK cannot parse it.
+    """
+    mode = os.getenv("VISION_TRANSPORT", "").strip().lower()
+    if mode in ("messages", "chat"):
+        return mode
+    return "chat" if _vision_conf()[2].startswith("knri/") else "messages"
+
+
 def extract_vision(path: str) -> dict | None:
     """Call Claude vision. Returns None if not configured or the call fails."""
-    api_key = os.getenv("ANTHROPIC_API_KEY")
+    api_key, base_url, model = _vision_conf()
     if not api_key:
         return None
     try:
@@ -689,31 +957,30 @@ def extract_vision(path: str) -> dict | None:
     except ImportError:
         return None
 
-    kwargs = {}
-    base_url = os.getenv("ANTHROPIC_BASE_URL")
-    if base_url:
-        kwargs["base_url"] = base_url
+    kwargs = {"base_url": base_url} if base_url else {}
+    # This endpoint's vision latency ranges 9-135 s. Without a timeout a stalled
+    # call pins its thread and its dialog row indefinitely; at 120 s an outlier
+    # still gets to answer, a dead one falls through to OCR.
+    client = Anthropic(api_key=api_key, timeout=120.0, max_retries=0, **kwargs)
+    transport = _vision_transport()
 
-    try:
-        block = _vision_block(path)
-        client = Anthropic(api_key=api_key, **kwargs)
-        resp = client.messages.create(
-            model=os.getenv("VISION_MODEL", "claude-opus-5-5"),
-            max_tokens=4096,
-            system=VISION_SYSTEM,
-            output_config={"format": {"type": "json_schema", "schema": VISION_SCHEMA}},
-            messages=[{"role": "user", "content": [
-                block,
-                {"type": "text", "text": "Ekstrak surat jalan ini."},
-            ]}],
-        )
-        text = next((b.text for b in resp.content if b.type == "text"), "")
-        data = json.loads(text)
-    except Exception:  # network/shape/schema — caller falls back to OCR/manual
+    data = None
+    for block in _vision_blocks(path):
+        try:
+            if transport == "chat":
+                data = _read_vision_chat(block, model, base_url or "", api_key)
+            else:
+                data = _read_vision_once(client, model, block)
+        except Exception:  # empty reply, no JSON, network — try the next variant
+            continue
+        break              # a parsed reply is the answer; no second call
+    if not data:  # every variant failed: let the caller fall back to OCR/manual
         return None
 
     doc = {k: _clean(data.get(k)) for k in
            ("sj_no", "sj_date", "company", "ship_to", "po_no", "jo_no")}
+    doc["sj_no"] = _tidy_sj_no(doc["sj_no"])
+    doc["company"] = _clean((doc["company"] or "").rstrip(",;.")) or None
     doc["sj_date"] = _norm_date(doc["sj_date"]) if doc["sj_date"] else None
     doc["items"] = [
         {"name": _clean(it.get("name")) or "", "qty": _norm_qty(it.get("qty")),
@@ -723,25 +990,75 @@ def extract_vision(path: str) -> dict | None:
     ]
     doc["source"] = "vision"
     doc["warnings"] = []
-    if data.get("confidence") != "high":
-        doc["warnings"].append(f"Keyakinan model: {data.get('confidence')}")
     doc["raw_text"] = ""
     return doc
 
 
-def extract(path: str) -> dict:
-    """OCR first; fall back to vision when OCR is thin or incomplete."""
+def _tidy_sj_no(value):
+    """Drop a standalone 'SJ'/'No'/'Nomor' label the model kept in the number.
+
+    'SJ' is a prefix on some forms (the printed number is literally
+    'SJ760/GPR/2612') and a label on others ('No. SJ 128982'). A compound code
+    keeps its letters; only an all-digit number loses a leading 'SJ'.
+    """
+    t = _clean(value)
+    if not t:
+        return None
+    t = re.sub(r"^\s*(?:no|nomor|sj\s*no|no\.?\s*sj)\b[.:\s]*", "", t, flags=re.I)
+    t = re.sub(r"^SJ(?=\d+$)", "", t, flags=re.I)      # SJ128982 -> 128982
+    t = re.sub(r"^SJ\s+", "", t, flags=re.I)           # "SJ 128982" -> 128982
+    return _clean(t)
+
+
+def _header_ok(doc: dict) -> bool:
+    """Identity fields read: enough to trust the local result and skip the call.
+
+    Item lines come from a table and OCR gets them wrong often; the reviewer
+    fixes those in the dialog anyway. Waiting 60 s for them is a bad trade —
+    the three identity fields decide whether the document is even the right one.
+    """
+    return bool(doc.get("sj_no") and doc.get("sj_date") and doc.get("company"))
+
+
+def _vision_on() -> bool:
+    return os.getenv("VISION_ENABLED", "1").strip().lower() not in ("0", "false", "no")
+
+
+def extract(path: str, vision: bool | None = None) -> dict:
+    """Local OCR first (offline, ~1-2 s); vision only fills what it missed.
+
+    Order reversed from the old vision-first code. Measured on real photos:
+    RapidOCR reads a clean form in ~1.5 s and gets every field, but mangles a
+    handwritten or blurred one ('No.SJ' -> 'N.SI', the date lost). Vision is
+    accurate but was 60-135 s per call. So: read locally, and spend the slow
+    call only when the identity fields are still missing. A complete local read
+    never touches the network.
+
+    `vision=None` follows VISION_ENABLED (default on); False is strictly offline.
+    """
+    if vision is None:
+        vision = _vision_on()
+    doc = extract_local(path)
+    if doc is not None and _header_ok(doc):
+        doc["warnings"] = check_completeness(doc)
+        return doc
+    if not vision:
+        if doc is None:
+            doc = extract_ocr(path)
+        doc["warnings"] = check_completeness(doc)
+        return doc
+
+    alt = extract_vision(path)
+    if alt is not None:
+        if doc is None or len(check_completeness(alt)) < len(check_completeness(doc)):
+            return alt
+        doc["warnings"] = check_completeness(doc)
+        return doc
+    if doc is not None:
+        doc["warnings"] = check_completeness(doc)
+        return doc
+
+    # No local engine and no API key: Tesseract is all we have.
     doc = extract_ocr(path)
-    gaps = check_completeness(doc)
-    thin = len(doc.get("raw_text", "").strip()) < TESSERACT_MIN_CHARS
-
-    if thin or gaps:
-        alt = extract_vision(path)
-        if alt is not None:
-            alt_gaps = check_completeness(alt)
-            # Take vision result if it fills more of the gaps.
-            if len(alt_gaps) < len(gaps):
-                return alt
-
-    doc["warnings"] = gaps + doc.get("warnings", [])
+    doc["warnings"] = check_completeness(doc) + doc.get("warnings", [])
     return doc

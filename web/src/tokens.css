@@ -1,11 +1,12 @@
-/* Rekap Invoice — design tokens. Sumber: Stitch design system assets/dc52640061ad44eaa3c94d4160532d0e */
+/* Perspic — design tokens.
+   Palette: the app's original blue, restored at the user's request. The slop
+   that was removed stays removed: no hue gradients, no coloured shadows.
+   Type: Plus Jakarta Sans, the geometric face in the reference UI. */
 :root{
   /* accent */
   --blue: #2370EC;
-  --blue-light: #4A8CF5;
-  --blue-dark: #1B57C4;
+  --blue-hover: #1B57C4;
   --blue-tint: #EAF1FE;
-  --grad: linear-gradient(135deg, #4A8CF5 0%, #2370EC 50%, #1B57C4 100%);
 
   /* surfaces */
   --canvas: #F7F9FC;
@@ -29,20 +30,19 @@
   --red-bg:   #FEE2E2; --red-fg:   #B91C1C;
 
   /* shape */
-  --r-card: 18px;
-  --r-field: 10px;
+  --r-card: 14px;
+  --r-field: 9px;
   --r-pill: 999px;
 
-  /* depth */
-  --sh-card: 0 12px 32px -4px rgba(15,23,42,.08), 0 4px 12px -2px rgba(15,23,42,.04);
-  --sh-btn: 0 4px 12px rgba(35,112,236,.25);
-  --sh-fab: 0 10px 24px rgba(35,112,236,.35);
+  /* depth — neutral only */
+  --sh-card: 0 1px 2px rgba(15,23,42,.05);
+  --sh-pop: 0 8px 24px rgba(15,23,42,.08);
 }
 
 *{ box-sizing: border-box; }
 body{
   margin:0;
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Plus Jakarta Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--ink);
   background: var(--canvas);
   -webkit-font-smoothing: antialiased;

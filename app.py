@@ -1,6 +1,7 @@
-"""Rekap Surat Jalan — FastAPI app. PWA (mobile-first) + desktop table."""
+"""Perspic — FastAPI app. PWA (mobile-first) + desktop table."""
 import os
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -35,7 +36,7 @@ ALLOWED = {
 
 WEB_DIST = Path("web/dist")
 
-app = FastAPI(title="Rekap Surat Jalan", docs_url=None, redoc_url=None)
+app = FastAPI(title="Perspic", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 if WEB_DIST.is_dir():
     app.mount("/app", StaticFiles(directory=WEB_DIST, html=True), name="app")
@@ -203,7 +204,7 @@ def stats(user=Depends(require_user)):
     row = db.q1(f"""SELECT COUNT(*) AS n,
                            COALESCE(SUM(status='perlu_cek'),0) AS perlu_cek,
                            COALESCE(SUM(status='menunggu'),0) AS menunggu,
-                           COALESCE(SUM(status='terverifikasi'),0) AS terverifikasi,
+                           COALESCE(SUM(status='diterima'),0) AS diterima,
                            COALESCE(SUM(status='ditolak'),0) AS ditolak
                     FROM deliveries d {where}""", args)
     items = db.q1(f"""SELECT COUNT(*) AS n, COALESCE(SUM(qty),0) AS q
@@ -267,6 +268,17 @@ def _save_upload(file: UploadFile) -> tuple[str, str]:
     return str(dest), mime
 
 
+@app.post("/api/upload")
+def api_upload(file: UploadFile = File(...), user=Depends(require_user)):
+    """Store one photo for a hand-typed document. No extraction.
+
+    Manual entry is typed, so the photo is evidence rather than a source — running
+    vision here would add 15-45 s to attaching an image for nothing.
+    """
+    path, mime = _save_upload(file)
+    return {"image": path.replace(os.sep, "/"), "mime": mime}
+
+
 @app.post("/api/extract")
 def api_extract(files: list[UploadFile] = File(...), user=Depends(require_user)):
     """Photos -> one extraction per photo. Nothing is saved yet.
@@ -287,31 +299,51 @@ def api_extract(files: list[UploadFile] = File(...), user=Depends(require_user))
                             "fields": {}, "problems": [e.detail], "needs_review": True,
                             "duplicate": None, "status": "perlu_cek"})
             continue
-        try:
-            result = ex.extract(path)
-        except Exception:
-            results.append({"image": path.replace(os.sep, "/"), "name": f.filename,
-                            "error": "Dokumen gagal dibaca", "fields": {},
-                            "problems": ["Dokumen gagal dibaca"], "needs_review": True,
-                            "duplicate": None, "status": "perlu_cek"})
-            continue
-        problems = ex.check_completeness(result)
-        duplicate = None
-        if result.get("sj_no"):
-            dup = db.q1("SELECT id, employee_id FROM deliveries WHERE sj_no=?",
-                        (result["sj_no"],))
-            if dup:
-                duplicate = {"id": dup["id"], "mine": dup["employee_id"] == user["id"]}
-        results.append({
-            "image": path.replace(os.sep, "/"),
-            "name": f.filename,
-            "fields": result,
-            "needs_review": bool(problems),
-            "problems": problems,
-            "duplicate": duplicate,
-            "status": "perlu_cek" if problems else "menunggu",
-        })
+        results.append({"image": path.replace(os.sep, "/"), "name": f.filename,
+                        "_path": path})
+
+    # Read the photos concurrently. One vision call on this endpoint swings between
+    # 9 s and 130 s, and those slow calls are waits on the model, not our CPU: three
+    # photos that took 62 s + 10 s + 132 s one after another finished in 19 s together.
+    # The 4-file cap keeps the shared API from throwing 429s at a large batch.
+    if any("_path" in r for r in results):
+        todo = [r for r in results if "_path" in r]
+        pool_n = min(int(os.getenv("OCR_WORKERS", "4")), len(todo))
+        with ThreadPoolExecutor(max_workers=pool_n) as pool:
+            read = pool.map(lambda r: _read_one(r, user["id"]), todo)
+        for r, res in zip(todo, read):
+            r.update(res)
+    for r in results:
+        r.pop("_path", None)
     return {"results": results}
+
+
+def _read_one(row: dict, user_id: int) -> dict:
+    """Extract one stored photo. Errors become a result, never an exception."""
+    path = row["_path"]
+    try:
+        result = ex.extract(path)
+    except Exception:
+        return {"error": "Dokumen gagal dibaca", "fields": {},
+                "problems": ["Dokumen gagal dibaca"], "needs_review": True,
+                "duplicate": None, "status": "perlu_cek",
+                "image": path.replace(os.sep, "/"), "name": row["name"]}
+    problems = ex.check_completeness(result)
+    duplicate = None
+    if result.get("sj_no"):
+        dup = db.q1("SELECT id, employee_id FROM deliveries WHERE sj_no=?",
+                    (result["sj_no"],))
+        if dup:
+            duplicate = {"id": dup["id"], "mine": dup["employee_id"] == user_id}
+    return {
+        "image": path.replace(os.sep, "/"),
+        "name": row["name"],
+        "fields": result,
+        "needs_review": bool(problems),
+        "problems": problems,
+        "duplicate": duplicate,
+        "status": "perlu_cek" if problems else "menunggu",
+    }
 
 
 ITEM_COLS = ("name", "qty", "unit", "size", "material")
@@ -331,7 +363,10 @@ def _insert_items(c, delivery_id: int, items):
 @app.post("/api/deliveries")
 async def create_delivery(request: Request, user=Depends(require_user)):
     data = await request.json()
-    if not data.get("image_path"):
+    # Manual entry has no photo: the row is typed, not scanned. OCR results and
+    # uploads always carry one, so this only relaxes the hand-typed path.
+    source = data.get("source", "manual")
+    if source != "manual" and not data.get("image_path"):
         raise HTTPException(400, "Dokumen harus punya foto")
     sj_no = (data.get("sj_no") or "").strip() or None
     if sj_no and db.q1("SELECT 1 FROM deliveries WHERE sj_no=?", (sj_no,)):
@@ -403,13 +438,60 @@ async def replace_items(dlv_id: int, request: Request, user=Depends(require_user
     return {"items": len(items)}
 
 
-@app.post("/api/deliveries/{dlv_id}/verify")
-def verify(dlv_id: int, user=Depends(require_finance)):
-    if not db.q1("SELECT 1 FROM deliveries WHERE id=?", (dlv_id,)):
+@app.post("/api/deliveries/approve")
+def approve_document(file: UploadFile = File(...), user=Depends(require_finance)):
+    """Approval photo -> mark the matching document 'diterima'.
+
+    The photo is read with the normal extraction pipeline to get its surat jalan
+    number, then matched against an existing document. A photo that reads no
+    number, or whose number matches nothing, is refused: approval evidence must
+    belong to a document we already have.
+    """
+    path, _mime = _save_upload(file)
+    try:
+        found = ex.extract(path)
+    except Exception:
+        found = None
+    sj_no = ex._tidy_sj_no((found or {}).get("sj_no"))
+    if not sj_no:
+        _remove_image(path)
+        raise HTTPException(422, "Nomor surat jalan pada foto tidak terbaca. "
+                                 "Coba foto ulang lebih terang dan tegak.")
+    row = db.q1("SELECT id, status FROM deliveries WHERE sj_no=?", (sj_no,))
+    if not row:
+        _remove_image(path)
+        raise HTTPException(404, f"Dokumen dengan nomor {sj_no} tidak ditemukan.")
+    if row["status"] == "diterima":
+        _remove_image(path)
+        return {"ok": True, "id": row["id"], "sj_no": sj_no, "already": True}
+    db.execute(
+        "UPDATE deliveries SET status='diterima', approval_path=?, approved_by=?, "
+        "approved_at=datetime('now'), updated_at=datetime('now') WHERE id=?",
+        (path.replace(os.sep, "/"), user["id"], row["id"]))
+    db.execute("INSERT INTO audit_log (delivery_id,actor_id,field,old_value,new_value) "
+               "VALUES (?,?,?,?,?)", (row["id"], user["id"], "status",
+                                      row["status"], "diterima"))
+    return {"ok": True, "id": row["id"], "sj_no": sj_no, "already": False}
+
+
+@app.post("/api/deliveries/{dlv_id}/approve")
+def approve_by_id(dlv_id: int, file: UploadFile = File(...), user=Depends(require_finance)):
+    """Manual approval from the detail dialog: the photo is the evidence, the id
+    is the match. Still requires a photo — that is the whole point of approval."""
+    row = db.q1("SELECT * FROM deliveries WHERE id=?", (dlv_id,))
+    if not row:
         raise HTTPException(404, "Dokumen tidak ada")
-    db.execute("UPDATE deliveries SET status='terverifikasi', updated_at=datetime('now') "
-               "WHERE id=?", (dlv_id,))
-    return {"ok": True}
+    if row["status"] == "diterima":
+        return {"ok": True, "id": dlv_id, "already": True}
+    path, _mime = _save_upload(file)
+    db.execute(
+        "UPDATE deliveries SET status='diterima', approval_path=?, approved_by=?, "
+        "approved_at=datetime('now'), updated_at=datetime('now') WHERE id=?",
+        (path.replace(os.sep, "/"), user["id"], dlv_id))
+    db.execute("INSERT INTO audit_log (delivery_id,actor_id,field,old_value,new_value) "
+               "VALUES (?,?,?,?,?)", (dlv_id, user["id"], "status",
+                                      row["status"], "diterima"))
+    return {"ok": True, "id": dlv_id, "already": False}
 
 
 @app.post("/api/deliveries/{dlv_id}/reject")
@@ -430,10 +512,11 @@ def delete_delivery(dlv_id: int, user=Depends(require_user)):
         raise HTTPException(404, "Dokumen tidak ada")
     if user["role"] != "finance":
         # Employees may only withdraw their own document while still unverified.
-        if row["employee_id"] != user["id"] or row["status"] == "terverifikasi":
+        if row["employee_id"] != user["id"] or row["status"] == "diterima":
             raise HTTPException(403, "Tidak bisa dihapus")
     db.execute("DELETE FROM deliveries WHERE id=?", (dlv_id,))
     _remove_image(row["image_path"])
+    _remove_image(row["approval_path"])
     return {"ok": True}
 
 
@@ -441,7 +524,8 @@ def _remove_image(image_path: str | None):
     if not image_path:
         return
     name = Path(image_path).name
-    if db.q1("SELECT 1 FROM deliveries WHERE image_path LIKE ? LIMIT 1", (f"%{name}",)):
+    if db.q1("SELECT 1 FROM deliveries WHERE image_path LIKE ? OR approval_path LIKE ? "
+             "LIMIT 1", (f"%{name}", f"%{name}")):
         return  # still referenced
     try:
         (UPLOAD_DIR / name).unlink(missing_ok=True)
@@ -473,7 +557,7 @@ def export_xlsx(user=Depends(require_finance), from_: str | None = None,
 
     wb = Workbook()
     ws = wb.active
-    ws.title = "Rekap Surat Jalan"
+    ws.title = "Perspic"
     headers = ["No", "No. Surat Jalan", "Tanggal", "Perusahaan", "Alamat Kirim",
                "No. PO", "No. JO", "Jumlah Item", "Total Qty", "Karyawan", "Status"]
     ws.append(headers)
@@ -573,7 +657,8 @@ def get_upload(name: str, user=Depends(require_user)):
     """
     if Path(name).name != name or not name:
         raise HTTPException(400, "Nama file tidak valid")
-    row = db.q1("SELECT employee_id FROM deliveries WHERE image_path LIKE ?", (f"%{name}",))
+    row = db.q1("SELECT employee_id FROM deliveries WHERE image_path LIKE ? "
+                "OR approval_path LIKE ?", (f"%{name}", f"%{name}"))
     if row and user["role"] != "finance" and row["employee_id"] != user["id"]:
         raise HTTPException(403, "Bukan dokumen kamu")
     path = UPLOAD_DIR / name
@@ -586,16 +671,17 @@ def get_upload(name: str, user=Depends(require_user)):
 @app.get("/manifest.webmanifest")
 def manifest():
     return JSONResponse({
-        "name": "Rekap Surat Jalan",
-        "short_name": "Rekap SJ",
+        "name": "Perspic",
+        "short_name": "Perspic",
         "start_url": "/",
         "display": "standalone",
         "background_color": "#F7F9FC",
         "theme_color": "#2370EC",
         "icons": [
             {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
-            {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png",
-             "purpose": "any maskable"},
+            {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            {"src": "/static/icon-maskable.png", "sizes": "512x512", "type": "image/png",
+             "purpose": "maskable"},
         ],
     }, media_type="application/manifest+json")
 

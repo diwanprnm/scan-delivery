@@ -1,6 +1,7 @@
-/* Rekap Surat Jalan service worker: cache shell, passthrough API. */
-const CACHE = 'rekap-v3';
-const SHELL = ['/', '/manifest.webmanifest', '/static/icon-192.png', '/static/icon-512.png'];
+/* Perspic service worker: cache shell, passthrough API. */
+const CACHE = 'perspic-v6'; // v5: new logo + icons
+const SHELL = ['/', '/manifest.webmanifest', '/static/icon-192.png', '/static/icon-512.png',
+               '/static/icon-maskable.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

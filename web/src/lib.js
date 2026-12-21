@@ -3,7 +3,7 @@
 export const STATUS_LABEL = {
   menunggu: 'Menunggu',
   perlu_cek: 'Perlu cek',
-  terverifikasi: 'Terverifikasi',
+  diterima: 'Diterima',
   ditolak: 'Ditolak',
 };
 

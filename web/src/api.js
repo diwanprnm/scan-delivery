@@ -39,7 +39,18 @@ export const api = {
   setItems: (id, items) => req(`/api/deliveries/${id}/items`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }),
   }),
-  verify: id => req(`/api/deliveries/${id}/verify`, { method: 'POST' }),
+  // Approval needs the photo itself: it is the evidence, and for the batch
+  // endpoint also the thing the surat jalan number is read from.
+  approveById: (id, file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return req(`/api/deliveries/${id}/approve`, { method: 'POST', body: fd });
+  },
+  approveByPhoto: file => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return req('/api/deliveries/approve', { method: 'POST', body: fd });
+  },
   reject: (id, note) => req(`/api/deliveries/${id}/reject?` + new URLSearchParams(note ? { note } : {}),
     { method: 'POST' }),
   remove: id => req('/api/deliveries/' + id, { method: 'DELETE' }),
@@ -48,6 +59,19 @@ export const api = {
     const fd = new FormData();
     files.forEach(f => fd.append('files', f));
     return req('/api/extract', { method: 'POST', body: fd });
+  },
+  // One file per request so the dialog can paint each row as it lands. A batch
+  // request is all-or-nothing: a slow photo holds every other row blank.
+  extractOne: file => {
+    const fd = new FormData();
+    fd.append('files', file);
+    return req('/api/extract', { method: 'POST', body: fd }).then(d => d.results[0]);
+  },
+  // Manual entry: store the photo as evidence, don't read it.
+  upload: file => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return req('/api/upload', { method: 'POST', body: fd });
   },
 
   employees: () => req('/api/employees'),

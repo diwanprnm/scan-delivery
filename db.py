@@ -32,8 +32,12 @@ CREATE TABLE IF NOT EXISTS deliveries (
   po_no         TEXT,
   jo_no         TEXT,
   status        TEXT NOT NULL DEFAULT 'menunggu'
-                CHECK (status IN ('menunggu','perlu_cek','terverifikasi','ditolak')),
-  image_path    TEXT NOT NULL,
+                CHECK (status IN ('menunggu','perlu_cek','diterima','ditolak')),
+  image_path    TEXT,
+  -- Bukti terima: foto dokumen yang di-upload finance saat menerima.
+  approval_path TEXT,
+  approved_by   INTEGER REFERENCES employees(id),
+  approved_at   TEXT,
   source        TEXT NOT NULL DEFAULT 'manual'
                 CHECK (source IN ('ocr','vision','manual')),
   note          TEXT,
@@ -88,8 +92,73 @@ def conn():
         c.close()
 
 
+def _migrate_deliveries(c):
+    """Bring an older deliveries table up to the current schema in place.
+
+    Two changes need a table rebuild because SQLite cannot alter a CHECK
+    constraint or a NOT NULL: image_path became nullable (a hand-typed document
+    has no photo), and 'terverifikasi' was renamed to 'diterima' (approval now
+    requires a photo). Columns added later only need ALTER TABLE.
+    """
+    cols = {r["name"]: r["notnull"] for r in c.execute("PRAGMA table_info(deliveries)")}
+    if not cols:
+        return
+    sql = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='deliveries'"
+                    ).fetchone()["sql"] or ""
+    rebuild = cols.get("image_path") == 1 or "terverifikasi" in sql
+    if rebuild:
+        c.executescript("""
+            PRAGMA foreign_keys=OFF;
+            BEGIN;
+            CREATE TABLE deliveries_new (
+              id            INTEGER PRIMARY KEY,
+              employee_id   INTEGER NOT NULL REFERENCES employees(id),
+              doc_type      TEXT NOT NULL DEFAULT 'surat_jalan'
+                            CHECK (doc_type IN ('surat_jalan','invoice')),
+              sj_no         TEXT,
+              sj_date       TEXT,
+              company       TEXT,
+              ship_to       TEXT,
+              po_no         TEXT,
+              jo_no         TEXT,
+              status        TEXT NOT NULL DEFAULT 'menunggu'
+                            CHECK (status IN ('menunggu','perlu_cek','diterima','ditolak')),
+              image_path    TEXT,
+              approval_path TEXT,
+              approved_by   INTEGER REFERENCES employees(id),
+              approved_at   TEXT,
+              source        TEXT NOT NULL DEFAULT 'manual'
+                            CHECK (source IN ('ocr','vision','manual')),
+              note          TEXT,
+              created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+              updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+            INSERT INTO deliveries_new
+              (id,employee_id,doc_type,sj_no,sj_date,company,ship_to,po_no,jo_no,status,
+               image_path,source,note,created_at,updated_at)
+            SELECT id,employee_id,doc_type,sj_no,sj_date,company,ship_to,po_no,jo_no,
+               CASE status WHEN 'terverifikasi' THEN 'diterima' ELSE status END,
+               image_path,source,note,created_at,updated_at
+            FROM deliveries;
+            DROP TABLE deliveries;
+            ALTER TABLE deliveries_new RENAME TO deliveries;
+            COMMIT;
+            PRAGMA foreign_keys=ON;
+        """)
+    else:
+        for name, decl in (("approval_path", "TEXT"),
+                           ("approved_by", "INTEGER REFERENCES employees(id)"),
+                           ("approved_at", "TEXT")):
+            if name not in cols:
+                c.execute(f"ALTER TABLE deliveries ADD COLUMN {name} {decl}")
+
+
 def init_db():
     with conn() as c:
+        c.executescript(SCHEMA)
+        _migrate_deliveries(c)
+        # The rebuild drops the table, and SQLite drops its indexes with it, so
+        # the schema has to run again — including the unique index on sj_no.
         c.executescript(SCHEMA)
     try:  # DB file readable by owner only
         os.chmod(DB_PATH, 0o600)

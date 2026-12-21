@@ -231,10 +231,29 @@ def test_auth():
     assert auth.verify_password("x", auth.hash_password("x"))
 
 
+def test_vision_helpers():
+    """ISO dates and SJ-number tidying — both broke the first vision run."""
+    import extract
+    # 2026-12-01 once parsed as dd-mm-yyyy and came out 2001-12-26.
+    for raw in ("2026-12-01", "2026/12/01"):
+        assert _norm_date(raw) == "2026-12-01", (raw, _norm_date(raw))
+    # 'SJ' is a prefix on the printed DO form ('SJ760/GPR/2612'), a label on
+    # 'No. SJ 128982', and must never eat a letter off a compound code.
+    assert extract._tidy_sj_no("S1760/GPR/2612") == "S1760/GPR/2612"
+    assert extract._tidy_sj_no("SJ760/GPR/2612") == "SJ760/GPR/2612"
+    assert extract._tidy_sj_no("SJ128982") == "128982"
+    assert extract._tidy_sj_no("No. SJ 128982") == "128982"
+    assert extract._tidy_sj_no("128982") == "128982"
+    # Prose / fenced replies still yield the object.
+    assert extract._json_from_text('```json\n{"a": 1}\n```') == {"a": 1}
+    assert extract._json_from_text('Ini hasilnya: {"a": 2} semoga membantu') == {"a": 2}
+
+
 def main():
     tests = [test_dates, test_qty, test_unit, test_parse_ritech,
              test_parse_delivery_order, test_completeness, test_orientations,
-             test_ocr_fixtures, test_auth]
+             test_ocr_fixtures, test_vision_helpers, test_auth,
+             test_vision_transport_and_rotation]
     failed = 0
     for fn in tests:
         try:
@@ -245,6 +264,33 @@ def main():
             print(f"FAIL {fn.__name__}: {exc}")
     print(f"\n{len(tests) - failed}/{len(tests)} passed")
     return 1 if failed else 0
+
+
+def test_vision_transport_and_rotation():
+    """OSD degrees -> rotation direction, and chat-vs-messages model routing.
+
+    Both were wrong in a way unit tests could not see: the rotation was 180
+    degrees out (a correct upright scored 2/2, the old render scored 0/2), and
+    knri/* models only answer /v1/chat/completions.
+    """
+    import os
+    import extract
+    for deg, want in ((270, 90), (90, 270), (180, 180), (0, 0)):
+        assert extract._osd_rotation(deg) == want, (deg, extract._osd_rotation(deg))
+    saved = os.environ.get('VISION_MODEL'), os.environ.get('VISION_TRANSPORT')
+    try:
+        os.environ.pop('VISION_TRANSPORT', None)
+        for model, want in (("knri/gpt-6-luna", 'chat'), ('kenari-ds', 'messages')):
+            os.environ['VISION_MODEL'] = model
+            assert extract._vision_transport() == want, model
+        os.environ['VISION_MODEL'] = 'knri/x'
+        os.environ['VISION_TRANSPORT'] = 'messages'
+        assert extract._vision_transport() == 'messages'
+    finally:
+        for k, v in zip(('VISION_MODEL', 'VISION_TRANSPORT'), saved):
+            if v is None: os.environ.pop(k, None)
+            else: os.environ[k] = v
+
 
 
 if __name__ == "__main__":

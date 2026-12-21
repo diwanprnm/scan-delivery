@@ -1,0 +1,24 @@
+services:
+  perspic:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_PATH: /data/rekap.db
+      UPLOAD_DIR: /data/uploads
+      PORT: "3007"
+      # VPS dipakai bersama aplikasi lain: jangan habiskan CPU.
+      OCR_THREADS: "2"
+      OCR_WORKERS: "2"
+      # HTTPS dipegang reverse proxy VPS (Caddy/Nginx). Cookie sesi hanya lewat HTTPS.
+      COOKIE_SECURE: "1"
+    volumes:
+      - perspic-data:/data
+    ports:
+      # Hanya localhost: reverse proxy di host yang meneruskan domain HTTPS ke sini.
+      - "127.0.0.1:3007:3007"
+    cpus: "1.5"
+    mem_limit: 1g
+
+volumes:
+  perspic-data:

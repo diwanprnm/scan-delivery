@@ -24,30 +24,29 @@ export default function Login({ onLogin }) {
   return (
     <div className="login-body">
       <aside className="login-side" aria-hidden="true">
+        {/* Mobile only: the desktop panel carries the full lockup instead. */}
         <div className="ls-brand">
-          <div className="tile">{Icon.doc()}</div>
-          <span>Rekap Surat Jalan</span>
+          <img className="ls-mark" src="/static/logo-mark@2x.png" alt="" />
+          <span>Perspic</span>
         </div>
-        <div className="ls-copy">
-          <h2>Semua surat jalan<br />dalam satu rekap.</h2>
-          <p>Foto dokumen, biarkan OCR membaca nomornya, lalu verifikasi. Tanpa input ulang manual.</p>
-          <ul>
-            <li>{Icon.plus()}Upload banyak foto sekaligus</li>
-            <li>{Icon.check()}Nomor SJ, PO, dan rincian barang terbaca otomatis</li>
-            <li>{Icon.download()}Export rekap ke Excel kapan saja</li>
-          </ul>
+        {/* The mark carries the panel; no marketing copy under it. */}
+        <div className="ls-logo">
+          <picture>
+            <source media="(min-width: 900px)" srcSet="/static/logo-full-white.png" />
+            <img src="/static/logo-full.png" alt="Perspic" />
+          </picture>
         </div>
-        <p className="ls-foot">Rekap Surat Jalan · internal</p>
+        <p className="ls-foot">Perspic · internal</p>
       </aside>
 
       <div className="wrap">
-        <div className="mark" aria-hidden="true">{Icon.doc()}</div>
-        <h1>Selamat datang</h1>
-        <p className="lede">Masuk untuk mulai mengumpulkan surat jalan</p>
+        <div className="mark" aria-hidden="true">
+          <img src="/static/logo-mark@2x.png" alt="" />
+        </div>
+        <h1>Masuk</h1>
+        <p className="lede">Nomor pegawai dan kata sandi dari admin keuangan</p>
 
         <form className="card" onSubmit={submit}>
-          <h2>Masuk</h2>
-          <p className="hint">Gunakan nomor pegawai yang diberikan admin</p>
           {err && <div className="err" role="alert">{err}</div>}
 
           <div className="field">

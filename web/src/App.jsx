@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
 import { STATUS_LABEL, fmtDate, nf, itemSummary } from './lib.js';
 import { Icon } from './icons.jsx';
@@ -10,7 +10,7 @@ const FILTERS = [
   { key: '', label: 'Semua' },
   { key: 'menunggu', label: 'Menunggu' },
   { key: 'perlu_cek', label: 'Perlu cek' },
-  { key: 'terverifikasi', label: 'Terverifikasi' },
+  { key: 'diterima', label: 'Diterima' },
   { key: 'ditolak', label: 'Ditolak' },
 ];
 
@@ -22,9 +22,12 @@ export default function App({ user, onLogout }) {
   const [stats, setStats] = useState(null);
   const [detailId, setDetailId] = useState(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const [empOpen, setEmpOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportErr, setExportErr] = useState('');
+  const [approveErr, setApproveErr] = useState('');
+  const approveRef = useRef(null);
 
   async function exportExcel() {
     setExporting(true); setExportErr('');
@@ -39,6 +42,19 @@ export default function App({ user, onLogout }) {
       setExportErr(ex.message);
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function approveByPhoto(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setApproveErr('');
+    try {
+      await api.approveByPhoto(file);
+      await load();
+    } catch (ex) {
+      setApproveErr(ex.message);
     }
   }
 
@@ -57,7 +73,7 @@ export default function App({ user, onLogout }) {
     return () => clearTimeout(t);
   }, [load, q]);
 
-  const s = stats || { n: 0, items: 0, total_qty: 0, perlu_cek: 0 };
+  const s = stats || { n: 0, items: 0, total_qty: 0, perlu_cek: 0, diterima: 0 };
 
   const cards = useMemo(() => rows.map(d => {
     const bad = d.status === 'ditolak';
@@ -85,25 +101,10 @@ export default function App({ user, onLogout }) {
     <>
       <aside className="side">
         <div className="brand">
-          <div className="tile">{Icon.doc()}</div>
-          <span>Rekap Surat Jalan</span>
+          <img className="brand-mark" src="/static/logo-mark@2x.png" alt="" />
+          <span>Perspic</span>
         </div>
-        <nav className="nav">
-          <button aria-current={status === '' ? 'page' : undefined} type="button" onClick={() => setStatus('')}>
-            {Icon.grid()}Semua Dokumen <em className="badge">{s.n}</em>
-          </button>
-          <button data-filter="perlu_cek" aria-current={status === 'perlu_cek' ? 'page' : undefined}
-                  type="button" onClick={() => setStatus('perlu_cek')}>
-            {Icon.clock()}Perlu Dicek <em className="badge">{s.perlu_cek}</em>
-          </button>
-          <button aria-current={status === 'terverifikasi' ? 'page' : undefined}
-                  type="button" onClick={() => setStatus('terverifikasi')}>
-            {Icon.check()}Terverifikasi
-          </button>
-          {finance && (
-            <button type="button" onClick={() => setEmpOpen(true)}>{Icon.users()}Karyawan</button>
-          )}
-        </nav>
+
         <div className="me">
           <div className="av">{user.name.slice(0, 2).toUpperCase()}</div>
           <div className="who">
@@ -112,51 +113,107 @@ export default function App({ user, onLogout }) {
           </div>
           <button type="button" aria-label="Keluar" onClick={onLogout}>{Icon.logout()}</button>
         </div>
+
+        <p className="nav-label">Menu</p>
+        <nav className="nav">
+          <button aria-current={status === '' ? 'page' : undefined} type="button" onClick={() => setStatus('')}>
+            {Icon.grid()}Semua Dokumen <em className="badge">{s.n}</em>
+          </button>
+          <button data-filter="perlu_cek" aria-current={status === 'perlu_cek' ? 'page' : undefined}
+                  type="button" onClick={() => setStatus('perlu_cek')}>
+            {Icon.clock()}Perlu Dicek <em className="badge">{s.perlu_cek}</em>
+          </button>
+          <button aria-current={status === 'diterima' ? 'page' : undefined}
+                  type="button" onClick={() => setStatus('diterima')}>
+            {Icon.check()}Diterima <em className="badge">{s.diterima}</em>
+          </button>
+          {finance && (
+            <button type="button" onClick={() => setEmpOpen(true)}>{Icon.users()}Karyawan</button>
+          )}
+        </nav>
       </aside>
 
       <main>
-        <div className="headrow">
-          <div className="head">
-            <div>
-              <h1>Surat Jalan</h1>
-              <p className="count">{rows.length} dokumen</p>
-            </div>
-            <div className="tools">
-              <button className="icon-btn" type="button" aria-label="Muat ulang" onClick={load}>{Icon.refresh()}</button>
-              <button className="btn-primary" type="button" onClick={() => setUploadOpen(true)}>
-                {Icon.plus()}Upload Surat Jalan
-              </button>
-            </div>
-          </div>
+        {/* One action row: title, search, the two add-actions and Export Excel.
+            Status filters drop to their own line directly above the table. */}
+        <div className="topbar">
+          <h1>Dashboard</h1>
           <div className="search">
             {Icon.search()}
             <input type="search" placeholder="Cari perusahaan, no. SJ, atau PO"
                    aria-label="Cari dokumen" value={q} onChange={e => setQ(e.target.value)} />
           </div>
+          <div className="topbar-right">
+            <button className="icon-btn" type="button" aria-label="Muat ulang" onClick={load}>
+              {Icon.refresh()}
+            </button>
+            <button className="btn-ghost2" type="button" onClick={() => setManualOpen(true)}>
+              {Icon.plus()}Tambah Manual
+            </button>
+            <button className="btn-primary" type="button" onClick={() => setUploadOpen(true)}>
+              {Icon.plus()}Upload Surat Jalan
+            </button>
+            {finance && (
+              <>
+                <input ref={approveRef} type="file" accept="image/*,application/pdf" hidden
+                       onChange={approveByPhoto} />
+                <button className="btn-ghost2" type="button" onClick={() => approveRef.current?.click()}>
+                  {Icon.check()} Dokument Approve
+                </button>
+              </>
+            )}
+            {finance && (
+              <button className="ghost" type="button" onClick={exportExcel} disabled={exporting}>
+                {Icon.download()}{exporting ? 'Menyiapkan…' : 'Export Excel'}
+              </button>
+            )}
+          </div>
         </div>
 
         <section className="kpis">
-          <div className="kpi"><div className="k">Total dokumen</div><div className="v num">{s.n}</div></div>
-          <div className="kpi"><div className="k">Total qty</div><div className="v num">{nf(s.total_qty)}</div></div>
-          <div className="kpi"><div className="k">Baris barang</div><div className="v num">{s.items}</div></div>
-          <div className="kpi"><div className="k">Perlu dicek</div><div className="v num">{s.perlu_cek}</div></div>
+          <div className="kpi k-total">
+            <span className="ki">{Icon.doc()}</span>
+            <div>
+              <div className="k">Dokumen</div>
+              <div className="v num">{s.n}<small>dokumen</small></div>
+            </div>
+          </div>
+          <div className="kpi k-qty">
+            <span className="ki">{Icon.box()}</span>
+            <div>
+              <div className="k">Total qty</div>
+              <div className="v num">{nf(s.total_qty)}<small>unit</small></div>
+            </div>
+          </div>
+          <div className="kpi k-items">
+            <span className="ki">{Icon.rows()}</span>
+            <div>
+              <div className="k">Baris barang</div>
+              <div className="v num">{s.items}<small>baris</small></div>
+            </div>
+          </div>
+          <div className="kpi k-check">
+            <span className="ki">{Icon.clock()}</span>
+            <div>
+              <div className="k">Perlu dicek</div>
+              <div className="v num">{s.perlu_cek}<small>dokumen</small></div>
+            </div>
+          </div>
         </section>
 
         <div className="bar filterbar">
           <div className="filters" role="group" aria-label="Filter status">
             {FILTERS.map(f => (
               <button className="chip" key={f.key} aria-pressed={String(status === f.key)}
-                      data-filter={f.key} type="button" onClick={() => setStatus(f.key)}>{f.label}</button>
+                      data-filter={f.key} type="button" onClick={() => setStatus(f.key)}>
+                {f.label}
+                {f.key === '' && <em>{s.n}</em>}
+                {f.key === 'perlu_cek' && <em>{s.perlu_cek}</em>}
+              </button>
             ))}
           </div>
-          {finance && (
-            <div className="bar-right">
-              <button className="ghost" type="button" onClick={exportExcel} disabled={exporting}>
-                {Icon.download()}{exporting ? 'Menyiapkan…' : 'Export Excel'}
-              </button>
-            </div>
-          )}
         </div>
+        {approveErr && <div className="banner warn">{Icon.warn()}<div>{approveErr}</div></div>}
         {exportErr && <div className="banner warn">{Icon.warn()}<div>{exportErr}</div></div>}
 
         <div className="list">{cards}</div>
@@ -171,7 +228,7 @@ export default function App({ user, onLogout }) {
               <tr>
                 <th scope="col">Perusahaan</th><th scope="col">No. Surat Jalan</th>
                 <th scope="col">Tanggal</th><th scope="col">No. PO</th>
-                <th scope="col">Karyawan</th><th scope="col" className="right">Barang</th>
+                <th scope="col" className="right">Barang</th>
                 <th scope="col">Status</th>
               </tr>
             </thead>
@@ -180,14 +237,18 @@ export default function App({ user, onLogout }) {
                 <tr key={d.id} onClick={() => setDetailId(d.id)}>
                   <td>
                     <div className="cell-vendor">
-                      <div className={`sq${d.status === 'ditolak' ? ' bad' : ''}`}>{Icon.doc()}</div>
-                      {d.company || '—'}
+                      <div className={`sq${d.status === 'ditolak' ? ' bad' : ''}`}>
+                        {(d.company || '—').slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="who">
+                        <b>{d.company || '—'}</b>
+                        <small>{d.employee_name || '—'}</small>
+                      </div>
                     </div>
                   </td>
-                  <td className="nowrap">{d.sj_no || '—'}</td>
+                  <td className="nowrap mono">{d.sj_no || '—'}</td>
                   <td className="nowrap">{fmtDate(d.sj_date)}</td>
-                  <td className="nowrap">{d.po_no || '—'}</td>
-                  <td>{d.employee_name || '—'}</td>
+                  <td className="nowrap mono">{d.po_no || '—'}</td>
                   <td className="num">{itemSummary(d)}</td>
                   <td><span className={`pill p-${d.status}`}>{STATUS_LABEL[d.status] || d.status}</span></td>
                 </tr>
@@ -223,6 +284,7 @@ export default function App({ user, onLogout }) {
       </div>
 
       <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} onSaved={load} />
+      <UploadDialog open={manualOpen} manual onClose={() => setManualOpen(false)} onSaved={load} />
       <DetailDialog open={detailId !== null} id={detailId} finance={finance} canEdit={true}
                     onClose={() => setDetailId(null)} onChanged={load} />
       {finance && <EmployeesDialog open={empOpen} onClose={() => setEmpOpen(false)} />}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { photoUrl } from './lib.js';
 import { Icon } from './icons.jsx';
-import ItemEditor from './ItemEditor.jsx';
+import ItemEditor, { blankItem } from './ItemEditor.jsx';
 
 const MAX_BATCH = 20;
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -45,7 +45,7 @@ function RowFields({ fields, onChange }) {
   );
 }
 
-export default function UploadDialog({ open, onClose, onSaved }) {
+export default function UploadDialog({ open, onClose, onSaved, manual = false }) {
   const [batch, setBatch] = useState([]);        // [{image, fields, problems, duplicate, saved}]
   const [editing, setEditing] = useState(-1);
   const [busy, setBusy] = useState(false);
@@ -53,6 +53,7 @@ export default function UploadDialog({ open, onClose, onSaved }) {
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
   const fileRef = useRef(null);
+  const photoRef = useRef(null);
   const dlgRef = useRef(null);
 
   useEffect(() => {
@@ -62,11 +63,51 @@ export default function UploadDialog({ open, onClose, onSaved }) {
     if (!open && d.open) d.close();
   }, [open]);
 
+  // Manual mode starts with one blank typed row instead of a file picker.
+  useEffect(() => {
+    if (open && manual && batch.length === 0) {
+      setBatch([{ image: null, manual: true, fields: { items: [blankItem()] },
+                  problems: [], saved: false }]);
+      setEditing(0);
+    }
+  }, [open, manual]);
+
   function reset() {
     setBatch([]); setEditing(-1); setBusy(false); setPicked(0); setErr(''); setNote('');
     if (fileRef.current) fileRef.current.value = '';
   }
   function close() { reset(); onClose(); }
+
+  function addManual() {
+    setBatch(prev => [...prev, {
+      image: null, manual: true, fields: { items: [blankItem()] },
+      problems: [], saved: false,
+    }]);
+    setEditing(batch.length);
+  }
+
+  // Manual row: attach a photo without reading it. The row is typed, so the
+  // picture is evidence on the record, not a source of fields.
+  async function attachPhoto(e) {
+    const file = (e.target.files || [])[0];
+    e.target.value = '';
+    const i = editing;
+    if (!file || i < 0) return;
+    if (file.size > MAX_BYTES) { setErr(`"${file.name}" terlalu besar (maks 10 MB).`); return; }
+    setErr(''); setBusy(true);
+    try {
+      const { image } = await api.upload(file);
+      setBatch(prev => prev.map((x, idx) => (idx === i ? { ...x, image } : x)));
+    } catch (ex) {
+      setErr(ex.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function detachPhoto() {
+    setBatch(prev => prev.map((x, idx) => (idx === editing ? { ...x, image: null } : x)));
+  }
 
   async function pick(e) {
     const files = [...(e.target.files || [])];
@@ -75,18 +116,40 @@ export default function UploadDialog({ open, onClose, onSaved }) {
     const big = files.find(f => f.size > MAX_BYTES);
     if (big) { setErr(`"${big.name}" terlalu besar (maks 10 MB).`); return; }
     setErr(''); setPicked(files.length); setBusy(true);
+    setBatch([]);
+
+    // One request per photo. A single vision call here ranges from 9 s to 130 s, so
+    // a batch response would leave every row blank until the slowest photo lands.
+    // Four at a time keeps the shared API from rate-limiting a big pick.
+    const rows = files.map(f => ({ image: null, name: f.name, fields: {},
+                                   problems: [], pending: true, saved: false }));
+    setBatch(rows);
+    let next = 0;
+    async function worker() {
+      while (next < files.length) {
+        const i = next++;
+        let row;
+        try {
+          row = { ...(await api.extractOne(files[i])), saved: false };
+        } catch (ex) {
+          row = { image: null, name: files[i].name, fields: {}, saved: false,
+                  error: ex.message, problems: [ex.message], duplicate: null };
+        }
+        rows[i] = row;
+        setBatch([...rows]);
+      }
+    }
     try {
-      const data = await api.extract(files);
-      setBatch((data.results || []).map(r => ({ ...r, saved: false })));
-    } catch (ex) {
-      setErr(ex.message);
+      await Promise.all(Array.from({ length: Math.min(4, files.length) }, worker));
     } finally {
       setBusy(false);
     }
   }
 
-  // A row without a stored image cannot be created; failed rows are report-only.
-  const pending = batch.filter(b => !b.saved && !b.duplicate && !b.error && b.image);
+  // A failed row is report-only. A manual row has no photo on purpose, so it is
+  // still saveable.
+  const pending = batch.filter(b => !b.saved && !b.duplicate &&
+    (b.manual || (!b.error && b.image)));
   const done = batch.filter(b => b.saved).length;
   const skipped = batch.filter(b => b.duplicate && !b.saved).length;
 
@@ -96,14 +159,14 @@ export default function UploadDialog({ open, onClose, onSaved }) {
     let ok = 0;
     for (let i = 0; i < batch.length; i++) {
       const b = batch[i];
-      if (b.saved || b.duplicate || b.error || !b.image) continue;
+      if (b.saved || b.duplicate || (!b.manual && (b.error || !b.image))) continue;
       const f = b.fields || {};
       try {
         await api.create({
           sj_no: f.sj_no || null, sj_date: f.sj_date || null, company: f.company || null,
           ship_to: f.ship_to || null, po_no: f.po_no || null, jo_no: f.jo_no || null,
           items: (f.items || []).filter(it => it.name && it.name.trim()),
-          image_path: b.image, source: f.source || 'manual',
+          image_path: b.image || null, source: b.manual ? 'manual' : 'ocr',
           status: (b.problems || []).length ? 'perlu_cek' : 'menunggu',
         });
         setBatch(prev => prev.map((x, idx) => (idx === i ? { ...x, saved: true } : x)));
@@ -127,13 +190,15 @@ export default function UploadDialog({ open, onClose, onSaved }) {
     <dialog ref={dlgRef} onClose={reset} onClick={e => { if (e.target === dlgRef.current) close(); }}>
       <div className="sheet">
         <div className="sheet-head">
-          <h3>{batch.length ? `${batch.length} surat jalan terbaca` : 'Upload Surat Jalan'}</h3>
+          <h3>{manual ? 'Tambah Surat Jalan'
+            : batch.length ? `${batch.length} surat jalan terbaca` : 'Upload Surat Jalan'}</h3>
           <button type="button" aria-label="Tutup" onClick={close}>{Icon.close()}</button>
         </div>
 
         <div className="sheet-body">
           <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden
                  onChange={pick} />
+          {!manual && (
           <div className={`drop${picked ? ' compact' : ''}`} role="button" tabIndex={0}
                aria-label="Pilih foto surat jalan, bisa banyak sekaligus"
                onClick={() => fileRef.current?.click()}
@@ -144,6 +209,7 @@ export default function UploadDialog({ open, onClose, onSaved }) {
               <small>{picked ? 'menunggu hasil baca…' : 'Bisa banyak sekaligus — tiap foto jadi satu dokumen'}</small>
             </div>
           </div>
+          )}
 
           {busy && (
             <div className="progress">
@@ -154,7 +220,10 @@ export default function UploadDialog({ open, onClose, onSaved }) {
 
           {batch.length > 0 && (
             <>
-              <p className="batch-hint">Klik satu baris untuk memperbaiki hasil bacanya.</p>
+              <p className="batch-hint">
+                {manual ? 'Isi kolom di bawah, lalu simpan.'
+                  : 'Klik satu baris untuk memperbaiki hasil bacanya.'}
+              </p>
               <div className="batch">
                 {batch.map((b, i) => {
                   const f = b.fields || {};
@@ -162,18 +231,22 @@ export default function UploadDialog({ open, onClose, onSaved }) {
                   const gaps = (b.problems || []).length;
                   const bad = !!b.error;
                   const cls = bad || dup ? 'b-dup' : gaps ? 'b-warn' : 'b-ok';
-                  const tag = b.saved ? 'Tersimpan' : bad ? 'Gagal' : dup ? 'Duplikat'
+                  const tag = b.saved ? 'Tersimpan' : b.pending ? 'Membaca…'
+                    : b.manual ? 'Manual'
+                    : bad ? 'Gagal' : dup ? 'Duplikat'
                     : gaps ? `${gaps} perlu dicek` : 'Siap';
                   const sub = b.error || [f.company, f.sj_date,
                     (f.items || []).length ? `${f.items.length} item` : null]
-                    .filter(Boolean).join(' · ') || 'belum terbaca';
+                    .filter(Boolean).join(' · ') || (b.pending ? 'menunggu hasil baca…'
+                    : b.manual ? 'diisi tangan' : 'belum terbaca');
                   return (
                     <button className={`brow ${cls}`} type="button" key={i} onClick={() => setEditing(i)}>
                       <span className="bimg">
                         {b.image && !isPdf(b.image) ? <img alt="" src={photoUrl(b.image)} /> : Icon.doc()}
                       </span>
                       <span className="bmeta">
-                        <b>{f.sj_no || b.name || `Foto ${i + 1}`}</b><small>{sub}</small>
+                        <b>{f.sj_no || b.name || (b.manual ? 'Dokumen manual' : `Foto ${i + 1}`)}</b>
+                        <small>{sub}</small>
                       </span>
                       <span className="btag">{tag}</span>
                     </button>
@@ -186,18 +259,39 @@ export default function UploadDialog({ open, onClose, onSaved }) {
           {editing >= 0 && batch[editing] && (
             <div className="ed">
               <div className="ed-head">
-                <b>Foto {editing + 1}</b>
+                <b>{batch[editing].manual ? 'Dokumen manual' : `Foto ${editing + 1}`}</b>
                 <button className="btn-ghost2 mini" type="button" onClick={() => setEditing(-1)}>Tutup</button>
               </div>
-              {batch[editing].image && isPdf(batch[editing].image)
-                ? <a className="ed-link" href={photoUrl(batch[editing].image)} target="_blank"
-                     rel="noopener noreferrer">Buka dokumen PDF</a>
-                : batch[editing].image
-                  ? <img className="ed-photo" alt="Foto surat jalan" src={photoUrl(batch[editing].image)} />
-                  : <div className="err-note">{batch[editing].error || 'File tidak terbaca'}</div>}
+              {batch[editing].manual ? (
+                <>
+                  <input ref={photoRef} type="file" accept="image/*,application/pdf" hidden
+                         onChange={attachPhoto} />
+                  {batch[editing].image
+                    ? <div className="photo-attached">
+                        {isPdf(batch[editing].image)
+                          ? <a className="ed-link" href={photoUrl(batch[editing].image)}
+                               target="_blank" rel="noopener noreferrer">Buka dokumen PDF</a>
+                          : <img className="ed-photo" alt="Foto surat jalan"
+                                 src={photoUrl(batch[editing].image)} />}
+                        <button className="btn-ghost2 mini" type="button" onClick={detachPhoto}>
+                          Hapus foto</button>
+                      </div>
+                    : <button className="attach" type="button" disabled={busy}
+                              onClick={() => photoRef.current?.click()}>
+                        {Icon.camera()}
+                        <span><b>Lampirkan foto</b><small>opsional</small></span>
+                      </button>}
+                </>
+              ) : batch[editing].image && isPdf(batch[editing].image)
+                  ? <a className="ed-link" href={photoUrl(batch[editing].image)} target="_blank"
+                       rel="noopener noreferrer">Buka dokumen PDF</a>
+                  : batch[editing].image
+                    ? <img className="ed-photo" alt="Foto surat jalan" src={photoUrl(batch[editing].image)} />
+                    : <div className="err-note">{batch[editing].error || 'File tidak terbaca'}</div>}
               {(batch[editing].problems || []).length > 0 && (
                 <div className="err-note">{batch[editing].problems.join(' · ')}</div>
-              )}              {batch[editing].duplicate && (
+              )}
+              {batch[editing].duplicate && (
                 <div className="err-note">
                   Nomor surat jalan sudah ada (dokumen #{batch[editing].duplicate.id}) — baris ini dilewati saat simpan.
                 </div>
@@ -217,7 +311,8 @@ export default function UploadDialog({ open, onClose, onSaved }) {
 
         {batch.length > 0 && (
           <div className="sheet-foot">
-            <button className="btn-ghost2" type="button" onClick={reset}>Pilih ulang</button>
+            <button className="btn-ghost2" type="button" onClick={manual ? close : reset}>
+              {manual ? 'Batal' : 'Pilih ulang'}</button>
             <button className="btn-primary" type="button" disabled={busy || pending.length === 0}
                     onClick={saveAll}>
               {pending.length ? `Simpan ${pending.length} dokumen` : 'Semua tersimpan'}

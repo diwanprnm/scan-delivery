@@ -109,3 +109,16 @@ python -c "import sqlite3,os;c=sqlite3.connect('rekap.db');c.execute('PRAGMA for
 Catatan cakupan: perubahan sandi hanya diperiksa sampai hash tersimpan — "sandi lama ditolak / sandi baru diterima" diuji di `selfcheck.py`.
 
 Frontend: `python selfcheck.py` (8/8) untuk backend; UI diaudit lewat browser headless — 0 console error, 0 request gagal, tanpa overflow horizontal di lebar 390px.
+
+## Deploy VPS (Docker, port 3007)
+
+```bash
+cp .env.example .env    # isi SECRET_KEY, SEED_ADMIN_PASSWORD, ANTHROPIC_API_KEY
+docker compose up -d --build
+```
+
+Buka `http://IP-VPS:3007`. Kalau di belakang reverse proxy HTTPS, ganti port di
+`docker-compose.yml` ke `127.0.0.1:3007:3007` dan set `COOKIE_SECURE=1` di `.env`.
+
+Data (SQLite + uploads) tersimpan di volume `perspic-data` (`/data`).
+Backup harian: `sh backup.sh` (cron: `0 2 * * * cd /path/perspic && sh backup.sh`).

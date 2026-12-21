@@ -20,6 +20,23 @@ export default function DetailDialog({ open, id, canEdit, finance, onClose, onCh
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const dlgRef = useRef(null);
+  const approveRef = useRef(null);
+
+  async function approve(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true); setErr('');
+    try {
+      await api.approveById(id, file);
+      await reload();
+      onChanged();
+    } catch (ex) {
+      setErr(ex.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     const d = dlgRef.current;
@@ -180,6 +197,15 @@ export default function DetailDialog({ open, id, canEdit, finance, onClose, onCh
                      style={{ fontSize: 13, color: 'var(--blue)' }}>Buka foto dokumen</a>
                 </div>
               )}
+              {doc.approval_path && (
+                <div className="fld">
+                  <label>Bukti diterima</label>
+                  <a href={photoUrl(doc.approval_path)} target="_blank" rel="noopener noreferrer"
+                     style={{ fontSize: 13, color: 'var(--blue)' }}>Buka foto bukti</a>
+                  {doc.approved_at && <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+                    {doc.approved_at}</div>}
+                </div>
+              )}
               {err && <div className="err-note">{err}</div>}
             </>
           )}
@@ -193,9 +219,15 @@ export default function DetailDialog({ open, id, canEdit, finance, onClose, onCh
             {editing && (
               <button className="btn-primary" type="button" disabled={busy} onClick={save}>Simpan Perubahan</button>
             )}
-            {!editing && finance && doc.status !== 'terverifikasi' && (
-              <button className="btn-primary" type="button" disabled={busy}
-                      onClick={() => act(() => api.verify(id))}>Verifikasi</button>
+            {!editing && finance && doc.status !== 'diterima' && (
+              <>
+                <input ref={approveRef} type="file" accept="image/*,application/pdf"
+                       hidden onChange={approve} />
+                <button className="btn-primary" type="button" disabled={busy}
+                        onClick={() => approveRef.current?.click()}>
+                  Diterima
+                </button>
+              </>
             )}
             {!editing && finance && doc.status !== 'ditolak' && (
               <button className="btn-ghost2" type="button" disabled={busy} onClick={() => {

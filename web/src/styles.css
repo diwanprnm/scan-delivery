@@ -16,99 +16,162 @@ main { flex: 1 1 0; width: 100%; min-width: 0; padding: 20px 16px 130px;
    block-level; only the progress bar is a flex row. */
 .bar { display: block; }
 .progress .bar { display: flex; }
-.filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .filterbar .filters { flex: 1 1 auto; }
 @media (min-width: 768px) {
   main { padding: 28px 32px 40px; }
 }
 @media (min-width: 1100px) {
-  .side { display: flex; flex-direction: column; width: 240px; flex: none; background: #fff;
-          border-right: 1px solid var(--line); padding: 20px 12px; }
+  .side { display: flex; flex-direction: column; width: 248px; flex: none; background: var(--card);
+          border-right: 1px solid var(--line); padding: 20px 14px; }
 }
 
 /* ============ sidebar ============ */
-.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 22px; }
-.brand .tile { width: 36px; height: 36px; border-radius: 10px; background: var(--grad);
-               display: grid; place-items: center; }
-.brand .tile svg { width: 19px; height: 19px; stroke: #fff; }
-.brand span { font-size: 16px; font-weight: 600; }
-.nav { display: flex; flex-direction: column; gap: 2px; }
-.nav button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px;
-              border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 14px;
-              font-weight: 500; color: var(--ink); text-align: left; }
-.nav button svg { width: 18px; height: 18px; stroke: currentColor; flex: none; }
-.nav button:hover { background: var(--field); }
-.nav button[aria-current] { background: var(--blue-tint); color: var(--blue); }
-.nav .badge { margin-left: auto; font-size: 11px; font-weight: 600; padding: 2px 8px;
-              border-radius: var(--r-pill); background: var(--track); color: var(--ink-2); }
-.me { margin-top: auto; border-top: 1px solid var(--line); padding-top: 14px;
-      display: flex; align-items: center; gap: 10px; }
-.av { width: 36px; height: 36px; border-radius: 50%; background: var(--blue-tint);
-      color: var(--blue); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 20px; }
+.brand-mark { width: 32px; height: 32px; flex: none; object-fit: contain; }
+.brand span { font-size: 15px; font-weight: 600; }
+/* Profile sits at the top of the rail, the way the reference does it — you always
+   know whose desk you are on before you read the menu. */
+.me { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 20px;
+      display: flex; align-items: center; gap: 10px; background: var(--field); }
+.av { width: 32px; height: 32px; border-radius: 50%; background: var(--blue-tint);
+      color: var(--blue); display: grid; place-items: center; font-size: 12px; font-weight: 600;
+      flex: none; }
 .me .who { flex: 1; min-width: 0; }
-.me .who b { display: block; font-size: 14px; font-weight: 600; }
+.me .who b { display: block; font-size: 13px; font-weight: 600; overflow: hidden;
+             text-overflow: ellipsis; white-space: nowrap; }
 .me .who small { font-size: 12px; color: var(--ink-3); }
-.me button { border: 0; background: transparent; cursor: pointer; padding: 6px; border-radius: 8px; }
-.me button svg { width: 17px; height: 17px; stroke: var(--ink-3); }
+.me button { border: 0; background: transparent; cursor: pointer; padding: 6px; border-radius: 8px;
+             flex: none; }
+.me button svg { width: 16px; height: 16px; stroke: var(--ink-3); }
+.me button:hover { background: var(--track); }
+/* Reference puts a full-width accent button at the top of the rail and marks the
+   current item with a coloured left rule. Both ported; the accent is blue. */
+.nav-primary { display: flex; align-items: center; gap: 8px; width: 100%; height: 38px;
+               padding: 0 12px; margin-bottom: 8px; border: 0; border-radius: 9px;
+               background: var(--blue); color: #fff; font: inherit; font-size: 14px;
+               font-weight: 600; cursor: pointer; }
+.nav-primary:hover { background: var(--blue-hover); }
+.nav-primary svg { width: 16px; height: 16px; stroke: #fff; flex: none; }
+.nav-primary .chev { margin-left: auto; }
+.nav-label { margin: 0 0 8px; padding: 0 10px; font-size: 12px; color: var(--ink-3); }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav button { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px;
+              border-radius: 9px; border: 0; border-left: 2px solid transparent;
+              background: transparent; cursor: pointer;
+              font: inherit; font-size: 14px; font-weight: 500; color: var(--ink-2);
+              text-align: left; }
+.nav button svg { width: 17px; height: 17px; stroke: currentColor; flex: none; }
+.nav button:hover { background: var(--field); color: var(--ink); }
+.nav button[aria-current] { color: var(--blue); font-weight: 600; border-left-color: var(--blue);
+                            background: var(--blue-tint); border-radius: 0 9px 9px 0; }
+.nav .badge { margin-left: auto; font-size: 12px; font-weight: 500; padding: 1px 7px;
+              border-radius: var(--r-pill); background: var(--track); color: var(--ink-2); }
+.nav button[aria-current] .badge { background: #fff; color: var(--blue); }
 
 /* ============ header ============ */
-.headrow { min-width: 0; }
-.head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; flex-wrap: wrap; }
-.head h1 { font-size: 28px; font-weight: 700; letter-spacing: -.015em; margin: 0; }
-.count { font-size: 14px; color: var(--ink-2); margin: 2px 0 0; }
-.tools { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.head > div:first-child { min-width: 0; }
-.icon-btn { width: 40px; height: 40px; border-radius: 50%; background: #fff;
+/* One action row: title, search, the two add actions and Export Excel. It
+   bleeds to the page edges so it reads as chrome, not page content. */
+.topbar { display: flex; align-items: center; gap: 12px; margin: -20px -16px 0;
+          padding: 12px 16px; background: var(--card);
+          border-bottom: 1px solid var(--line); }
+.topbar h1 { font-size: 20px; font-weight: 600; letter-spacing: -.015em; margin: 0;
+             flex: none; line-height: 1.25; }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.icon-btn { width: 38px; height: 38px; border-radius: 9px; background: var(--card);
             border: 1px solid var(--line); display: grid; place-items: center; cursor: pointer; }
-.icon-btn svg { width: 17px; height: 17px; stroke: var(--ink); }
-.btn-primary { height: 42px; padding: 0 18px; border: 0; border-radius: var(--r-field);
-               cursor: pointer; background: var(--grad); color: #fff; font: inherit;
-               font-size: 14px; font-weight: 600; box-shadow: var(--sh-btn);
-               display: inline-flex; align-items: center; gap: 8px; }
-.btn-primary svg { width: 16px; height: 16px; stroke: #fff; }
+.icon-btn svg { width: 16px; height: 16px; stroke: var(--ink-2); }
+.icon-btn:hover { border-color: var(--ink-3); }
+.btn-primary { height: 38px; padding: 0 16px; border: 0; border-radius: var(--r-field);
+               cursor: pointer; background: var(--blue); color: #fff; font: inherit;
+               font-size: 14px; font-weight: 600; box-shadow: none;
+               display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.btn-primary svg { width: 15px; height: 15px; stroke: #fff; flex: none; }
+.btn-primary:hover { background: var(--blue-hover); }
 .btn-primary:disabled { opacity: .55; cursor: progress; }
-.search { position: relative; margin: 18px 0 14px; }
-.search input { width: 100%; height: 48px; border-radius: var(--r-pill); border: 1px solid var(--line);
-                background: #fff; padding: 0 18px 0 46px; font: inherit; font-size: 14px; }
+.search { position: relative; flex: 1 1 auto; min-width: 140px; max-width: 340px; }
+.search input { width: 100%; height: 38px; border-radius: var(--r-field); border: 1px solid var(--line);
+                background: var(--field); padding: 0 16px 0 40px; font: inherit; font-size: 14px;
+                color: var(--ink); }
 .search input::placeholder { color: var(--ink-3); }
-.search svg { position: absolute; left: 16px; top: 50%; translate: 0 -50%; width: 18px;
-              height: 18px; stroke: var(--ink-3); }
+.search input:focus { border-color: var(--blue); background: var(--card); outline: none;
+                      box-shadow: 0 0 0 3px rgba(35,112,236,.12); }
+.search svg { position: absolute; left: 13px; top: 50%; translate: 0 -50%; width: 16px;
+              height: 16px; stroke: var(--ink-3); }
+/* Phone: title on its own line, then a full-width search, then the buttons on
+   one row that wraps rather than squeezing into slivers. */
+@media (max-width: 899px) {
+  .topbar { flex-wrap: wrap; gap: 10px; }
+  .topbar h1 { flex: 1 1 auto; }
+  .search { order: 3; flex: 1 1 100%; max-width: none; }
+  .topbar-right { order: 4; flex: 1 1 100%; margin-left: 0; flex-wrap: wrap; gap: 8px; }
+  .topbar-right .btn-primary, .topbar-right .btn-ghost2, .topbar-right .ghost {
+    flex: 1 1 auto; justify-content: center; }
+}
 @media (min-width: 768px) {
-  .search { margin: 0; width: 250px; }
-  .search input { height: 40px; }
-  .headrow { display: flex; align-items: flex-start; gap: 16px; }
-  .headrow .search { margin-left: auto; }
+  .topbar { margin: -28px -32px 0; padding: 12px 32px; }
+  .topbar h1 { font-size: 22px; }
+}
+/* Between tablet and 1440px the four actions plus the title do not fit on one
+   line: the last button gets clipped at the right edge. Let the action group
+   drop to its own row and share the width, instead of overflowing. */
+@media (min-width: 900px) and (max-width: 1439px) {
+  .topbar { flex-wrap: wrap; gap: 10px; }
+  .search { flex: 1 1 auto; max-width: 340px; }
+  .topbar-right { order: 4; flex: 1 1 100%; margin-left: 0; flex-wrap: wrap; gap: 8px; }
+  .topbar-right .btn-primary, .topbar-right .btn-ghost2, .topbar-right .ghost {
+    flex: 1 1 auto; justify-content: center; }
 }
 
 /* ============ kpi ============ */
 .kpis { display: none; }
 @media (min-width: 768px) {
-  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 24px 0 20px; }
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 20px 0 18px; }
 }
 @media (min-width: 1100px) {
   .kpis { grid-template-columns: repeat(4, 1fr); }
 }
-.kpi { background: #fff; border: 1px solid var(--line); border-radius: var(--r-card);
-       padding: 18px 20px; box-shadow: var(--sh-card); }
-.kpi .k { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase;
-          color: var(--ink-2); }
-.kpi .v { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin-top: 8px; }
+/* A soft tinted panel per state, with its own icon — the reference's stat row,
+   recoloured into the paper ramp. Each tint is distinct so the row reads as four
+   facts rather than one colour repeated; the semantic ones keep their meaning. */
+.kpi { display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+       border-radius: var(--r-card); border: 1px solid transparent; }
+.kpi .ki { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+           flex: none; }
+.kpi .ki svg { width: 17px; height: 17px; stroke: currentColor; }
+.kpi .k { font-size: 13px; font-weight: 400; color: var(--ink-2); }
+.kpi .v { font-size: 22px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3;
+          color: var(--ink);
+          display: flex; align-items: baseline; gap: 5px; }
+.kpi .v small { font-size: 12px; font-weight: 400; color: var(--ink-3); }
+.k-total { background: #EAF7F4; border-color: #CFEBE3; }
+.k-total .ki { background: #16A394; color: #fff; }
+.k-qty   { background: #FDF6E3; border-color: #F2E7C4; }
+.k-qty .ki { background: #E9B949; color: #fff; }
+.k-check { background: #FDECEF; border-color: #F7D6DC; }
+.k-check .ki { background: #E4756F; color: #fff; }
+.k-items { background: var(--blue-tint); border-color: #D7E4FB; }
+.k-items .ki { background: var(--blue); color: #fff; }
 
 /* ============ filters ============ */
-/* min-width:0 lets this scroll container shrink inside main; without it the row
-   of chips sets a min-content floor and the whole page scrolls sideways. */
-.filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
-           scrollbar-width: none; min-width: 0; }
+/* Tabs sit on a hairline rail, the active one underlined — reference's tab row.
+   min-width:0 lets the row shrink inside main instead of forcing a sideways scroll. */
+.filters { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0;
+           background: var(--track); border-radius: 10px; padding: 4px; }
 .filters::-webkit-scrollbar { display: none; }
-.chip { flex: none; height: 40px; padding: 0 20px; border-radius: var(--r-pill); cursor: pointer;
-        border: 1px solid var(--line); background: #fff; color: var(--ink-2);
-        font: inherit; font-size: 14px; font-weight: 500; }
-.chip[aria-pressed="true"] { background: var(--grad); border-color: transparent; color: #fff; }
-.bar-right { display: none; }
+.chip { flex: none; height: 34px; padding: 0 14px; border-radius: 7px; cursor: pointer;
+        border: 0; background: transparent;
+        color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 500;
+        display: inline-flex; align-items: center; gap: 6px; }
+.chip em { font-style: normal; font-size: 12px; font-weight: 500; padding: 1px 7px;
+           border-radius: var(--r-pill); background: var(--track); color: var(--ink-2); }
+.chip:hover { color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--card); color: var(--blue); font-weight: 600;
+                             box-shadow: 0 1px 2px rgba(15,23,42,.06); }
+.chip[aria-pressed="true"] em { background: var(--blue-tint); color: var(--blue); }
 @media (min-width: 768px) {
   .filters { overflow: visible; }
-  .chip { height: 32px; font-size: 13px; padding: 0 16px; }
-  .bar-right { display: flex; gap: 10px; margin-left: auto; }
+  .chip { height: 32px; font-size: 13px; }
 }
 .ghost { height: 40px; padding: 0 14px; border-radius: var(--r-field); border: 1px solid var(--line);
          background: #fff; font: inherit; font-size: 13px; font-weight: 500; color: var(--ink);
@@ -143,40 +206,47 @@ main { flex: 1 1 0; width: 100%; min-width: 0; padding: 20px 16px 130px;
 .bottom .no svg { width: 13px; height: 13px; stroke: var(--ink-3); }
 .date { margin-left: auto; color: var(--ink-3); white-space: nowrap; }
 
-.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 10px;
+.pill { display: inline-block; font-size: 12px; font-weight: 500; padding: 3px 10px;
         border-radius: var(--r-pill); white-space: nowrap; }
 .p-perlu_cek { background: var(--amber-bg); color: var(--amber-fg); }
-.p-terverifikasi { background: var(--green-bg); color: var(--green-fg); }
+.p-diterima { background: var(--green-bg); color: var(--green-fg); }
 .p-menunggu { background: var(--info-bg); color: var(--info-fg); }
 .p-ditolak { background: var(--red-bg); color: var(--red-fg); }
 
 /* ============ list: desktop table ============ */
 .panel { display: none; }
 @media (min-width: 1100px) {
-  .panel { display: block; background: #fff; border: 1px solid var(--line);
-           border-radius: var(--r-card); box-shadow: var(--sh-card); margin-top: 18px;
-           overflow: hidden; }
+  .panel { display: block; background: var(--card); border: 1px solid var(--line);
+           border-radius: var(--r-card); margin-top: 16px; overflow: hidden; }
 }
-.panel-head { display: flex; align-items: center; gap: 10px; padding: 18px 20px; }
-.panel-head h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.panel-head { display: flex; align-items: baseline; gap: 8px; padding: 16px 18px 12px; }
+.panel-head h2 { font-size: 15px; font-weight: 600; margin: 0; }
 .panel-head small { font-size: 12px; color: var(--ink-3); }
+.panel-head .bar-right { margin-left: auto; }
 table { width: 100%; border-collapse: collapse; }
-thead th { background: var(--field); text-align: left; font-size: 11px; font-weight: 600;
-           letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2);
-           padding: 11px 20px; border-top: 1px solid var(--line-soft);
+thead th { background: var(--field); text-align: left; font-size: 13px; font-weight: 500;
+           color: var(--ink-2);
+           padding: 10px 18px; border-top: 1px solid var(--line-soft);
            border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
 thead th.right { text-align: right; }
-tbody td { padding: 14px 20px; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+tbody td { padding: 12px 18px; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
 tbody tr:hover { background: var(--field); cursor: pointer; }
 tbody tr:last-child td { border-bottom: 0; }
+/* Avatar + name + subtitle, as the reference's client column. */
 .cell-vendor { display: flex; align-items: center; gap: 10px; font-weight: 500; }
-.cell-vendor .sq { width: 36px; height: 36px; border-radius: 10px; background: var(--blue-tint);
-                   flex: none; display: grid; place-items: center; }
-.cell-vendor .sq svg { width: 18px; height: 18px; stroke: var(--blue); }
-.cell-vendor .sq.bad { background: var(--red-bg); }
+.cell-vendor .sq { width: 32px; height: 32px; border-radius: 50%; background: var(--blue-tint);
+                   flex: none; display: grid; place-items: center; font-size: 11px;
+                   font-weight: 600; color: var(--blue); }
+.cell-vendor .sq svg { width: 16px; height: 16px; stroke: var(--blue); }
+.cell-vendor .sq.bad { background: var(--red-bg); color: var(--red-fg); }
 .cell-vendor .sq.bad svg { stroke: var(--red-fg); }
+.cell-vendor .who { min-width: 0; }
+.cell-vendor .who b { display: block; font-size: 14px; font-weight: 500;
+                      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-vendor .who small { display: block; font-size: 12px; color: var(--ink-3); }
 td.num { text-align: right; white-space: nowrap; }
 td.nowrap { white-space: nowrap; }
+.mono { font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .foot-row { padding: 14px 20px; border-top: 1px solid var(--line-soft);
             font-size: 12px; color: var(--ink-3); }
 
@@ -185,16 +255,16 @@ td.nowrap { white-space: nowrap; }
              padding: 0 16px calc(16px + env(safe-area-inset-bottom));
              display: flex; align-items: center; gap: 12px; max-width: 1280px; margin: 0 auto; }
 @media (min-width: 1100px) { .dock-wrap { display: none; } }
-.dock { flex: 1; height: 64px; border-radius: 28px; background: #0F172A;
+.dock { flex: 1; height: 64px; border-radius: 20px; background: var(--ink);
         display: flex; align-items: center; justify-content: space-around;
-        box-shadow: 0 10px 30px rgba(15, 23, 42, .28); }
+        box-shadow: var(--sh-pop); }
 .dock button { width: 52px; height: 44px; display: grid; place-items: center;
                border-radius: 14px; border: 0; background: transparent; cursor: pointer; }
-.dock svg { width: 21px; height: 21px; stroke: #94A3B8; }
+.dock svg { width: 20px; height: 20px; stroke: var(--line); }
 .dock button[aria-current] { background: var(--blue); }
 .dock button[aria-current] svg { stroke: #fff; }
 .fab { width: 56px; height: 56px; flex: none; border-radius: 50%; border: 0; cursor: pointer;
-       background: var(--grad); box-shadow: var(--sh-fab); display: grid; place-items: center; }
+       background: var(--blue); box-shadow: var(--sh-pop); display: grid; place-items: center; }
 .fab svg { width: 24px; height: 24px; stroke: #fff; }
 
 /* ============ empty ============ */
@@ -220,15 +290,22 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px)
 .sheet-foot .btn-primary { flex: 1; justify-content: center; }
 .btn-ghost2 { height: 42px; padding: 0 18px; border-radius: var(--r-field);
               border: 1px solid var(--line); background: #fff; font: inherit;
-              font-size: 14px; font-weight: 500; cursor: pointer; }
+              font-size: 14px; font-weight: 500; cursor: pointer;
+              display: inline-flex; align-items: center; gap: 8px;
+              white-space: nowrap; }
+/* Without an explicit size the inline SVG falls back to the replaced-element
+   default (measured 106x106 here) and bursts the button open — this is what broke
+   "Tambah Manual": the label was pushed out of the box. */
+.btn-ghost2 svg { width: 16px; height: 16px; stroke: currentColor; flex: none; }
 .btn-ghost2.danger { color: var(--red-fg); border-color: var(--red-fg); }
 .btn-ghost2.mini { height: 32px; padding: 0 12px; font-size: 12px; }
 
-.drop.compact { aspect-ratio: auto; min-height: 0; padding: 14px; grid-template-columns: auto 1fr;
-                text-align: left; gap: 12px; }
+.drop.compact { aspect-ratio: auto; min-height: 0; padding: 14px 18px;
+                grid-template-columns: auto 1fr; justify-items: start; text-align: left;
+                gap: 12px; }
 .drop { border: 2px dashed var(--line); border-radius: 16px; background: var(--field);
-        aspect-ratio: 3/4; max-height: 340px; display: grid; place-items: center; gap: 10px;
-        cursor: pointer; text-align: center; padding: 20px; }
+        min-height: 190px; display: grid; place-items: center; gap: 10px;
+        cursor: pointer; text-align: center; padding: 24px; }
 .drop:hover { border-color: var(--blue); background: var(--blue-tint); }
 .drop .circ { width: 56px; height: 56px; border-radius: 50%; background: var(--blue);
               display: grid; place-items: center; }
@@ -240,7 +317,7 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px)
             border: 1px solid var(--line); border-radius: 12px; margin-top: 14px; }
 .progress .bar-i { flex: 1; height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
 .progress .bar-i i { display: block; height: 100%; width: 35%; border-radius: 99px;
-                   background: var(--grad); animation: slide 1.1s ease-in-out infinite; }
+                   background: var(--blue); animation: slide 1.1s ease-in-out infinite; }
 @keyframes slide { 0% { margin-left: 0; width: 25% } 50% { margin-left: 40%; width: 45% }
                    100% { margin-left: 75%; width: 25% } }
 .progress span { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
@@ -253,8 +330,8 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px)
 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .fld { margin-bottom: 14px; }
-.fld label { display: block; font-size: 11px; font-weight: 600; letter-spacing: .07em;
-             text-transform: uppercase; color: var(--ink-2); margin-bottom: 6px; }
+.fld label { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2);
+             margin-bottom: 6px; }
 .fld input, .fld select { width: 100%; height: 44px; padding: 0 14px; font: inherit; font-size: 14px;
                           color: var(--ink); background: var(--field); border: 1px solid var(--line);
                           border-radius: var(--r-field); box-sizing: border-box; }
@@ -277,7 +354,7 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px)
 .items-empty { margin: 0 0 8px; padding: 14px; font-size: 13px; color: var(--ink-3);
                text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
 .ie-no { grid-column: 1 / -1; font-size: 11px; font-weight: 600; color: var(--ink-3);
-         letter-spacing: .06em; text-transform: uppercase; }
+         }
 .item-edit input { width: 100%; min-width: 0; height: 38px; padding: 0 10px;
                    font: inherit; font-size: 13px; color: var(--ink); background: #fff;
                    border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; }
@@ -337,95 +414,103 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px)
 .saved-note { font-size: 12px; color: var(--green-fg); margin-top: 10px; }
 .err-note { font-size: 12px; color: var(--red-fg); margin-top: 10px; }
 
+/* Manual row: attach a photo as evidence. Same dashed affordance as the upload
+   drop zone, compact enough to sit inside the editor pane. */
+.attach { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+          min-height: 0; padding: 14px 18px; margin-bottom: 12px; cursor: pointer;
+          border: 2px dashed var(--line); border-radius: 12px; background: var(--field);
+          font: inherit; color: var(--ink); }
+.attach:hover:not(:disabled) { border-color: var(--blue); background: var(--blue-tint); }
+.attach:disabled { opacity: .6; cursor: progress; }
+.attach svg { width: 20px; height: 20px; stroke: var(--blue); flex: none; }
+.attach b { display: block; font-size: 14px; font-weight: 600; }
+.attach small { font-size: 12px; color: var(--ink-3); }
+.photo-attached .btn-ghost2 { margin-bottom: 12px; }
+/* The preview box is the full pane width, so a portrait photo would otherwise sit
+   centre-stage in a field of grey. Constrain it to its own aspect. */
+.photo-attached { margin-bottom: 4px; }
+.photo-attached .ed-photo { max-height: 240px; width: auto; max-width: 100%;
+                            display: block; margin: 0 auto 12px; }
+
 /* ============ login ============ */
 /* body is a flex row for the app shell, so this must claim the full width
    instead of shrinking to its content. */
 .login-body { display: grid; flex: 1 1 0; width: 100%; min-width: 0; min-height: 100vh;
   margin: 0; padding: 0; place-items: center; align-content: center;
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #0F172A;
-  background:
-    radial-gradient(1000px 700px at 0% 0%, rgba(255,255,255,.16), transparent 60%),
-    radial-gradient(900px 700px at 100% 100%, rgba(255,255,255,.12), transparent 62%),
-    linear-gradient(160deg, #2370EC 0%, #4A8CF5 48%, #1B57C4 100%); }
+  font-family: "Plus Jakarta Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink); background: var(--canvas); }
 
 /* Brand block. Phone: compact strip above the card. Desktop: full panel. */
 .login-side { width: 100%; max-width: 480px; box-sizing: border-box; padding: 40px 24px 4px;
-              color: #fff; display: flex; flex-direction: column; align-items: center;
+              color: var(--ink); display: flex; flex-direction: column; align-items: center;
               text-align: center; gap: 20px; }
 .ls-brand { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 600;
             letter-spacing: -.01em; }
-.ls-brand .tile { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
-                  background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
-.ls-brand .tile svg { width: 21px; height: 21px; stroke: #fff; }
-.ls-copy { display: none; }
+.ls-mark { width: 34px; height: 34px; object-fit: contain; }
+.ls-brand { display: none; }   /* the lockup below carries mark and name */
+.ls-logo { display: grid; place-items: center; margin: 8px 0 4px; }
+.ls-logo img { width: 150px; height: auto; }
 .ls-foot { display: none; }   /* desktop-only footer line */
 
 .wrap { width: 100%; max-width: 460px; box-sizing: border-box; padding: 12px 16px 36px;
         display: flex; flex-direction: column; align-items: center; }
 /* The brand tile already carries the mark; keep a second one off every width. */
+/* Phone: the aside already shows the mark, so the duplicate stays off. */
 .mark { display: none; }
-.login-body h1 { color: #fff; font-size: 27px; font-weight: 700; letter-spacing: -.025em;
+.login-body h1 { color: var(--ink); font-size: 27px; font-weight: 500;
                  line-height: 1.15; margin: 0 0 6px; text-align: center; }
-.lede { color: rgba(255,255,255,.8); font-size: 14px; line-height: 1.5; margin: 0 0 22px;
+.lede { color: var(--ink-2); font-size: 14px; line-height: 1.5; margin: 0 0 22px;
         text-align: center; }
 
-.card { width: 100%; box-sizing: border-box; padding: 28px; border-radius: 20px; background: #fff;
-        border: 1px solid rgba(226,232,240,.9);
-        box-shadow: 0 24px 60px -12px rgba(11,34,74,.35), 0 2px 8px rgba(11,34,74,.08); }
-.card h2 { margin: 0 0 6px; font-size: 20px; font-weight: 700; letter-spacing: -.015em; }
-.hint { margin: 0 0 22px; font-size: 13px; line-height: 1.5; color: #64748B; }
+.card { width: 100%; box-sizing: border-box; padding: 28px; border-radius: var(--r-card);
+        background: var(--card); border: 1px solid var(--line); box-shadow: var(--sh-pop); }
+.card h2 { margin: 0 0 6px; font-size: 18px; font-weight: 500; }
+.hint { margin: 0 0 22px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
 .err { padding: 10px 14px; margin-bottom: 18px; border-radius: 10px; font-size: 13px;
        background: #FEE2E2; color: #B91C1C; }
-.card label { display: block; margin-bottom: 7px; font-size: 11px; font-weight: 600;
-              letter-spacing: .08em; text-transform: uppercase; color: #64748B; }
+.card label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 400;
+              color: var(--ink-2); }
 .field { margin-bottom: 16px; }
 /* Explicit colours and font: never rely on inherited body styles here, or a
    missing stylesheet turns these into invisible borderless serif boxes. */
 .field input { display: block; width: 100%; height: 48px; box-sizing: border-box;
-               padding: 0 15px; border: 1px solid #E2E8F0; border-radius: 11px;
-               background: #F8FAFC; color: #0F172A;
+               padding: 0 15px; border: 1px solid var(--line); border-radius: var(--r-field);
+               background: var(--field); color: var(--ink);
                font-family: inherit; font-size: 15px; line-height: normal;
                transition: border-color .15s, background .15s, box-shadow .15s; }
-.field input::placeholder { color: #94A3B8; }
-.field input:focus { background: #fff; border-color: #2370EC; outline: none;
-                     box-shadow: 0 0 0 3px rgba(35,112,236,.16); }
+.field input::placeholder { color: var(--ink-3); }
+.field input:focus { background: #fff; border-color: var(--blue); outline: none;
+                     box-shadow: 0 0 0 3px rgba(29,79,145,.14); }
 .btn-login { display: block; width: 100%; height: 48px; margin-top: 4px; border: 0;
              border-radius: 11px; cursor: pointer; color: #fff; font-family: inherit;
              font-size: 15px; font-weight: 600; letter-spacing: .01em;
-             background: #2370EC; background-image: linear-gradient(135deg,#4A8CF5 0%,#2370EC 55%,#1B57C4 100%);
-             box-shadow: 0 8px 20px -6px rgba(35,112,236,.55); }
-.btn-login:hover { filter: brightness(1.06); }
+             background: var(--blue); box-shadow: none; }
+.btn-login:hover { background: var(--blue-hover); }
 .btn-login:disabled { opacity: .6; cursor: progress; }
-.foot { margin: 18px 0 0; font-size: 13px; text-align: center; color: rgba(255,255,255,.78); }
+.foot { margin: 18px 0 0; font-size: 13px; text-align: center; color: var(--ink-3); }
 
 /* Desktop: brand panel left, form on a clean canvas right. */
 @media (min-width: 900px) {
   .login-body { grid-template-columns: minmax(0, 1.08fr) minmax(420px, 1fr);
-                place-items: stretch; align-content: stretch; background: #F7F9FC; }
+                place-items: stretch; align-content: stretch; background: var(--canvas); }
 
   .login-side { max-width: none; justify-content: space-between; align-items: stretch;
                 text-align: left; gap: 0; padding: 52px 60px; overflow: hidden;
-                background:
-                  radial-gradient(800px 520px at 6% 2%, rgba(255,255,255,.16), transparent 62%),
-                  radial-gradient(760px 560px at 96% 98%, rgba(255,255,255,.12), transparent 64%),
-                  linear-gradient(160deg, #2370EC 0%, #4A8CF5 48%, #1B57C4 100%); }
-  .ls-copy { display: block; max-width: 470px; }
-  .ls-copy h2 { margin: 0 0 16px; font-size: clamp(28px, 2.9vw, 40px); line-height: 1.15;
-                font-weight: 700; letter-spacing: -.03em; }
-  .ls-copy p { margin: 0 0 28px; font-size: 15px; line-height: 1.65; color: rgba(255,255,255,.8); }
-  .ls-copy ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-  .ls-copy li { display: flex; align-items: center; gap: 13px; font-size: 14.5px;
-                color: rgba(255,255,255,.92); }
-  .ls-copy li svg { width: 30px; height: 30px; flex: none; padding: 7px; box-sizing: border-box;
-                    stroke: #fff; border-radius: 9px; background: rgba(255,255,255,.14); }
+                background: var(--blue); color: #fff; }
+  /* The centred lockup already carries mark and name, so the top strip goes. */
+  .ls-brand { display: none; }
+  /* The panel is the logo: the full lockup, centred, no copy under it. */
+  .ls-logo { display: grid; place-items: center; flex: 1; margin: 0; }
+  .ls-logo img { width: clamp(190px, 21vw, 280px); height: auto; }
   .ls-foot { display: block; margin: 0; font-size: 12px; color: rgba(255,255,255,.55); }
 
   /* Center the form column instead of pinning it to the panel edge. */
   .wrap { max-width: 640px; margin: 0 auto; justify-content: center; align-items: stretch;
-          padding: 48px clamp(32px, 5vw, 72px); background: #F7F9FC; }
-  .login-body .wrap h1 { color: #0F172A; font-size: 30px; text-align: left; margin-bottom: 8px; }
-  .login-body .wrap .lede { color: #64748B; text-align: left; margin-bottom: 26px; }
-  .login-body .wrap .card { max-width: 440px; padding: 32px; border-color: #E2E8F0;
-                            box-shadow: 0 18px 44px -16px rgba(11,34,74,.2), 0 1px 3px rgba(11,34,74,.06); }
-  .login-body .wrap .foot { color: #94A3B8; text-align: left; margin-top: 20px; }
+          padding: 48px clamp(32px, 5vw, 72px); background: var(--canvas); }
+  .login-body .wrap h1 { color: var(--ink); font-size: 30px; font-weight: 500;
+                         text-align: left; margin-bottom: 8px; }
+  .login-body .wrap .lede { color: var(--ink-2); text-align: left; margin-bottom: 26px; }
+  .login-body .wrap .card { max-width: 440px; padding: 32px; border-color: var(--line);
+                            box-shadow: var(--sh-pop); }
+  .login-body .wrap .foot { color: var(--ink-3); text-align: left; margin-top: 20px; }
 }

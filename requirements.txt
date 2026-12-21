@@ -7,5 +7,7 @@ pytesseract==0.3.13
 pypdfium2==5.14.0
 numpy==2.4.4
 python-dotenv==1.2.4
-anthropic==0.42.0
+anthropic==2.18.0
 openpyxl==3.1.5
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.32.0
