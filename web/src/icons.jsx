@@ -106,4 +106,9 @@ export const Icon = {
       <path d="M6 16v-5a6 6 0 1112 0v5l2 2H4z" /><path d="M10 20a2 2 0 004 0" />
     </svg>
   ),
+  key: () => (
+    <svg viewBox="0 0 24 24" {...S} strokeWidth="1.7">
+      <circle cx="8" cy="15" r="4" /><path d="M10.8 12.2L20 3M16 7l3 3M13.5 9.5l2.5 2.5" />
+    </svg>
+  ),
 };

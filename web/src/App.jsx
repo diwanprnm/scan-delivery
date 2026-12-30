@@ -5,6 +5,7 @@ import { Icon } from './icons.jsx';
 import UploadDialog from './UploadDialog.jsx';
 import DetailDialog from './DetailDialog.jsx';
 import EmployeesDialog from './EmployeesDialog.jsx';
+import PasswordDialog from './PasswordDialog.jsx';
 
 const FILTERS = [
   { key: '', label: 'Semua' },
@@ -24,6 +25,7 @@ export default function App({ user, onLogout }) {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [empOpen, setEmpOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportErr, setExportErr] = useState('');
   const [approveErr, setApproveErr] = useState('');
@@ -111,6 +113,8 @@ export default function App({ user, onLogout }) {
             <b>{user.name}</b>
             <small>{finance ? 'Admin Keuangan' : user.employee_no}</small>
           </div>
+          <button type="button" aria-label="Ganti kata sandi" title="Ganti kata sandi"
+                  onClick={() => setPwOpen(true)}>{Icon.key()}</button>
           <button type="button" aria-label="Keluar" onClick={onLogout}>{Icon.logout()}</button>
         </div>
 
@@ -284,6 +288,7 @@ export default function App({ user, onLogout }) {
       <DetailDialog open={detailId !== null} id={detailId} finance={finance} canEdit={true}
                     onClose={() => setDetailId(null)} onChanged={load} />
       {finance && <EmployeesDialog open={empOpen} onClose={() => setEmpOpen(false)} />}
+      <PasswordDialog open={pwOpen} onClose={() => setPwOpen(false)} />
     </>
   );
 }

@@ -132,6 +132,22 @@ async def api_login(request: Request):
     return resp
 
 
+@app.post("/api/me/password")
+async def change_password(request: Request, user=Depends(require_user)):
+    """Ganti kata sandi sendiri: wajib cocok dengan sandi lama."""
+    data = await request.json()
+    cur = data.get("current_password") or ""
+    new = data.get("new_password") or ""
+    if len(new) < 6:
+        raise HTTPException(400, "Kata sandi baru minimal 6 karakter")
+    row = db.q1("SELECT password_hash FROM employees WHERE id=?", (user["id"],))
+    if not row or not verify_password(cur, row["password_hash"]):
+        raise HTTPException(400, "Kata sandi lama salah")
+    db.execute("UPDATE employees SET password_hash=? WHERE id=?",
+               (hash_password(new), user["id"]))
+    return {"ok": True}
+
+
 @app.get("/api/me")
 def api_me(request: Request):
     """Who is signed in; the SPA calls this on boot.

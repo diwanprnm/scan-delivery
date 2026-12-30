@@ -21,6 +21,11 @@ export const api = {
     body: JSON.stringify({ employee_no, password }),
   }),
   logout: () => req('/api/logout', { method: 'POST' }),
+  changePassword: (current_password, new_password) => req('/api/me/password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ current_password, new_password }),
+  }),
 
   list: ({ status, q } = {}) => {
     const p = new URLSearchParams({ limit: '200' });
