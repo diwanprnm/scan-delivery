@@ -89,7 +89,7 @@ export default function DetailDialog({ open, id, canEdit, finance, onClose, onCh
   const set = (k, v) => setDoc({ ...doc, [k]: v });
 
   return (
-    <dialog ref={dlgRef} onClick={e => { if (e.target === dlgRef.current) onClose(); }}>
+    <dialog ref={dlgRef} onCancel={e => e.preventDefault()}>
       <div className="sheet">
         <div className="sheet-head">
           <h3>Detail Surat Jalan</h3>
@@ -219,7 +219,7 @@ export default function DetailDialog({ open, id, canEdit, finance, onClose, onCh
             {editing && (
               <button className="btn-primary" type="button" disabled={busy} onClick={save}>Simpan Perubahan</button>
             )}
-            {!editing && finance && doc.status !== 'diterima' && (
+            {!editing && doc.status !== 'diterima' && (
               <>
                 <input ref={approveRef} type="file" accept="image/*,application/pdf"
                        hidden onChange={approve} />

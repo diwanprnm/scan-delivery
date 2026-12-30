@@ -153,15 +153,11 @@ export default function App({ user, onLogout }) {
             <button className="btn-primary" type="button" onClick={() => setUploadOpen(true)}>
               {Icon.plus()}Upload Surat Jalan
             </button>
-            {finance && (
-              <>
-                <input ref={approveRef} type="file" accept="image/*,application/pdf" hidden
-                       onChange={approveByPhoto} />
-                <button className="btn-ghost2" type="button" onClick={() => approveRef.current?.click()}>
-                  {Icon.check()} Dokument Approve
-                </button>
-              </>
-            )}
+            <input ref={approveRef} type="file" accept="image/*,application/pdf" hidden
+                   onChange={approveByPhoto} />
+            <button className="btn-ghost2" type="button" onClick={() => approveRef.current?.click()}>
+              {Icon.check()} Dokument Approve
+            </button>
             {finance && (
               <button className="ghost" type="button" onClick={exportExcel} disabled={exporting}>
                 {Icon.download()}{exporting ? 'Menyiapkan…' : 'Export Excel'}

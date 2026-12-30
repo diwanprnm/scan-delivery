@@ -187,7 +187,7 @@ export default function UploadDialog({ open, onClose, onSaved, manual = false })
   }
 
   return (
-    <dialog ref={dlgRef} onClose={reset} onClick={e => { if (e.target === dlgRef.current) close(); }}>
+    <dialog ref={dlgRef} onClose={reset} onCancel={e => e.preventDefault()}>
       <div className="sheet">
         <div className="sheet-head">
           <h3>{manual ? 'Tambah Surat Jalan'

@@ -439,7 +439,7 @@ async def replace_items(dlv_id: int, request: Request, user=Depends(require_user
 
 
 @app.post("/api/deliveries/approve")
-def approve_document(file: UploadFile = File(...), user=Depends(require_finance)):
+def approve_document(file: UploadFile = File(...), user=Depends(require_user)):
     """Approval photo -> mark the matching document 'diterima'.
 
     The photo is read with the normal extraction pipeline to get its surat jalan
@@ -475,7 +475,7 @@ def approve_document(file: UploadFile = File(...), user=Depends(require_finance)
 
 
 @app.post("/api/deliveries/{dlv_id}/approve")
-def approve_by_id(dlv_id: int, file: UploadFile = File(...), user=Depends(require_finance)):
+def approve_by_id(dlv_id: int, file: UploadFile = File(...), user=Depends(require_user)):
     """Manual approval from the detail dialog: the photo is the evidence, the id
     is the match. Still requires a photo — that is the whole point of approval."""
     row = db.q1("SELECT * FROM deliveries WHERE id=?", (dlv_id,))

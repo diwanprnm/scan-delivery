@@ -930,6 +930,8 @@ def _read_vision_chat(block, model, base_url, api_key) -> dict:
     req = urllib.request.Request(
         base_url.rstrip("/") + "/v1/chat/completions", data=body,
         headers={"Authorization": f"Bearer {api_key}",
+                 # Cloudflare di depan proxy membalas 403 (error 1010) untuk UA urllib.
+                 "User-Agent": "Mozilla/5.0 (compatible; Perspic/1.0)",
                  "Content-Type": "application/json"})
     raw = urllib.request.urlopen(req, timeout=300).read().decode("utf-8", "replace")
     return _json_from_text(json.loads(raw)["choices"][0]["message"]["content"])

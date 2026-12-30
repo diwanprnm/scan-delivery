@@ -45,7 +45,7 @@ export default function EmployeesDialog({ open, onClose }) {
   }
 
   return (
-    <dialog ref={dlgRef} onClick={ev => { if (ev.target === dlgRef.current) onClose(); }}>
+    <dialog ref={dlgRef} onCancel={e => e.preventDefault()}>
       <div className="sheet">
         <div className="sheet-head">
           <h3>Karyawan</h3>
