@@ -18,6 +18,10 @@ main { flex: 1 1 0; width: 100%; min-width: 0; padding: 20px 16px 130px;
 .progress .bar { display: flex; }
 .filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .filterbar .filters { flex: 1 1 auto; }
+.dfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dfilters input, .dfilters select { height: 34px; padding: 0 10px; font: inherit; font-size: 13px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--ink); }
+.dfilters span { color: var(--ink-3); font-size: 12px; }
 @media (min-width: 768px) {
   main { padding: 28px 32px 40px; }
 }

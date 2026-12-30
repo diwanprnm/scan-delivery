@@ -27,10 +27,13 @@ export const api = {
     body: JSON.stringify({ current_password, new_password }),
   }),
 
-  list: ({ status, q } = {}) => {
+  list: ({ status, q, from, to, employee } = {}) => {
     const p = new URLSearchParams({ limit: '200' });
     if (status) p.set('status', status);
     if (q) p.set('q', q);
+    if (from) p.set('from_', from);
+    if (to) p.set('to', to);
+    if (employee) p.set('employee', employee);
     return req('/api/deliveries?' + p);
   },
   stats: () => req('/api/stats'),
@@ -89,8 +92,15 @@ export const api = {
 
   // Fetched as a blob rather than navigated to: a dead session answers 303 to the
   // login page, which as a plain link looks like "export does nothing".
-  exportXlsx: async ({ status } = {}) => {
-    const res = await fetch('/api/export.xlsx' + (status ? '?status=' + status : ''),
+  exportXlsx: async ({ status, q, from, to, employee } = {}) => {
+    const p = new URLSearchParams();
+    if (status) p.set('status', status);
+    if (q) p.set('q', q);
+    if (from) p.set('from_', from);
+    if (to) p.set('to', to);
+    if (employee) p.set('employee', employee);
+    const qs = p.toString();
+    const res = await fetch('/api/export.xlsx' + (qs ? '?' + qs : ''),
       { credentials: 'same-origin' });
     if (!res.ok || res.redirected) {
       throw Object.assign(new Error('Sesi habis — masuk lagi untuk mengunduh.'), { code: 401 });

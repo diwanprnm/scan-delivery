@@ -552,7 +552,7 @@ def _remove_image(image_path: str | None):
 @app.get("/api/export.xlsx")
 def export_xlsx(user=Depends(require_finance), from_: str | None = None,
                 to: str | None = None, employee: int | None = None,
-                status: str | None = None):
+                status: str | None = None, q: str | None = None):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
 
@@ -568,6 +568,9 @@ def export_xlsx(user=Depends(require_finance), from_: str | None = None,
         sql.append("AND d.employee_id = ?"); args.append(employee)
     if status:
         sql.append("AND d.status = ?"); args.append(status)
+    if q:
+        sql.append("AND (d.company LIKE ? OR d.sj_no LIKE ? OR d.po_no LIKE ? OR d.ship_to LIKE ?)")
+        args += [f"%{q}%"] * 4
     sql.append("ORDER BY d.sj_date, d.id")
     rows = db.q(" ".join(sql), args)
 

@@ -44,7 +44,7 @@ export default function Login({ onLogin }) {
           <img src="/static/logo-mark@2x.png" alt="" />
         </div>
         <h1>Masuk</h1>
-        <p className="lede">Nomor pegawai dan kata sandi dari admin keuangan</p>
+        <p className="lede">Nomor pegawai dan kata sandi dari admin</p>
 
         <form className="card" onSubmit={submit}>
           {err && <div className="err" role="alert">{err}</div>}

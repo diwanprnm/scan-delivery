@@ -19,6 +19,10 @@ export default function App({ user, onLogout }) {
   const finance = user.role === 'finance';
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [employee, setEmployee] = useState('');
+  const [emps, setEmps] = useState([]);
   const [rows, setRows] = useState([]);
   const [stats, setStats] = useState(null);
   const [detailId, setDetailId] = useState(null);
@@ -34,7 +38,7 @@ export default function App({ user, onLogout }) {
   async function exportExcel() {
     setExporting(true); setExportErr('');
     try {
-      const { blob, name } = await api.exportXlsx({ status });
+      const { blob, name } = await api.exportXlsx({ status, q, from, to, employee });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = name;
@@ -62,13 +66,17 @@ export default function App({ user, onLogout }) {
 
   const load = useCallback(async () => {
     try {
-      const data = await api.list({ status, q });
+      const data = await api.list({ status, q, from, to, employee });
       setRows(data.deliveries || []);
       setStats(await api.stats());
     } catch (ex) {
       if (ex.code === 401) onLogout();
     }
-  }, [status, q, onLogout]);
+  }, [status, q, from, to, employee, onLogout]);
+
+  useEffect(() => {
+    if (finance) api.employees().then(d => setEmps(d.employees || [])).catch(() => {});
+  }, [finance]);
 
   useEffect(() => {
     const t = setTimeout(load, q ? 250 : 0);
@@ -211,6 +219,26 @@ export default function App({ user, onLogout }) {
                 {f.key === 'perlu_cek' && <em>{s.perlu_cek}</em>}
               </button>
             ))}
+          </div>
+          <div className="dfilters">
+            <input type="date" aria-label="Dari tanggal" value={from} max={to || undefined}
+                   onChange={e => setFrom(e.target.value)} />
+            <span>–</span>
+            <input type="date" aria-label="Sampai tanggal" value={to} min={from || undefined}
+                   onChange={e => setTo(e.target.value)} />
+            {finance && (
+              <select aria-label="Filter karyawan" value={employee}
+                      onChange={e => setEmployee(e.target.value)}>
+                <option value="">Semua karyawan</option>
+                {emps.map(e => (
+                  <option key={e.id} value={e.id}>{e.name}</option>
+                ))}
+              </select>
+            )}
+            {(from || to || employee) && (
+              <button className="btn-ghost2 mini" type="button"
+                      onClick={() => { setFrom(''); setTo(''); setEmployee(''); }}>Reset</button>
+            )}
           </div>
         </div>
         {approveErr && <div className="banner warn">{Icon.warn()}<div>{approveErr}</div></div>}
