@@ -67,7 +67,7 @@ export default function Login({ onLogin }) {
           </button>
         </form>
 
-        <p className="foot">Butuh bantuan? Hubungi admin keuangan</p>
+        <p className="foot">Butuh bantuan? Hubungi admin</p>
       </div>
     </div>
   );
